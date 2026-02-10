@@ -329,9 +329,11 @@ const styles = StyleSheet.create({
     /* Button */
     button: {
         width: width - 48,
-        height: 56,
+        height: 44,
         backgroundColor: '#3F52FF',
-        borderRadius: 16,
+        borderRadius: 8,
+        paddingHorizontal: 12,
+        paddingVertical: 12,
         alignItems: 'center',
         justifyContent: 'center',
         marginTop: 8,

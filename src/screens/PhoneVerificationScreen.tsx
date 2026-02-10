@@ -308,9 +308,11 @@ const styles = StyleSheet.create({
     /* ── Verify Button ── */
     verifyBtn: {
         width: '100%',
-        height: 50,
+        height: 44,
         backgroundColor: '#3F52FF',
-        borderRadius: 12,
+        borderRadius: 8,
+        paddingHorizontal: 12,
+        paddingVertical: 12,
         alignItems: 'center',
         justifyContent: 'center',
         marginBottom: 12,

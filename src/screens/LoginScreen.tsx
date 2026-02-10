@@ -36,9 +36,12 @@ const styles = StyleSheet.create({
     },
     button: {
         backgroundColor: '#3F52FF',
-        paddingHorizontal: 40,
+        height: 44,
+        paddingHorizontal: 12,
         paddingVertical: 12,
         borderRadius: 8,
+        alignItems: 'center',
+        justifyContent: 'center',
     },
     buttonText: {
         color: '#fff',

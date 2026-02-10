@@ -239,8 +239,10 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         justifyContent: 'center',
         backgroundColor: '#ECEFF2',
-        borderRadius: 10,
+        borderRadius: 8,
         height: 44,
+        paddingHorizontal: 12,
+        paddingVertical: 12,
         gap: 12,
         marginBottom: 8,
     },
@@ -314,8 +316,10 @@ const styles = StyleSheet.create({
     /* Login Button */
     loginBtn: {
         backgroundColor: '#3F52FF',
-        height: 50,
-        borderRadius: 12,
+        height: 44,
+        borderRadius: 8,
+        paddingHorizontal: 12,
+        paddingVertical: 12,
         alignItems: 'center',
         justifyContent: 'center',
         marginBottom: 12,
@@ -329,9 +333,10 @@ const styles = StyleSheet.create({
     /* Phone Sign In Button */
     phoneSignInBtn: {
         backgroundColor: '#F0F2FF',
-        borderRadius: 12,
+        borderRadius: 8,
+        height: 44,
         paddingVertical: 12,
-        paddingHorizontal: 16,
+        paddingHorizontal: 12,
         alignItems: 'center',
         justifyContent: 'center',
         flexDirection: 'row',

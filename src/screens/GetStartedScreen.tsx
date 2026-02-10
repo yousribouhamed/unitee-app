@@ -17,6 +17,8 @@ import { StackNavigationProp } from '@react-navigation/stack';
 import { RootStackParamList } from '../navigation';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
+import PasswordStrengthMeter from '../components/PasswordStrengthMeter';
+import PasswordRequirements from '../components/PasswordRequirements';
 
 // Enable LayoutAnimation on Android
 if (Platform.OS === 'android') {
@@ -43,16 +45,6 @@ export default function GetStartedScreen() {
     const hasLowerCase = /[a-z]/.test(password);
     const hasUpperCase = /[A-Z]/.test(password);
 
-    const RequirementItem = ({ label, met }: { label: string; met: boolean }) => (
-        <View style={styles.reqItem}>
-            <Ionicons
-                name={met ? "checkmark-outline" : "close-outline"}
-                size={16}
-                color={met ? "#4CAF50" : "#668091"}
-            />
-            <Text style={[styles.reqText, met && styles.reqTextMet]}>{label}</Text>
-        </View>
-    );
 
     return (
         <View style={styles.container}>
@@ -140,19 +132,18 @@ export default function GetStartedScreen() {
                                 </TouchableOpacity>
                             </View>
 
-                            {/* Password Requirements (visible when focused or has content) */}
-                            {(isPasswordFocused || password.length > 0) && (
-                                <View style={styles.requirementsContainer}>
-                                    <View style={styles.divider} />
-                                    <Text style={styles.reqHeader}>Enter a password. Must contain:</Text>
-                                    <View style={styles.reqList}>
-                                        <RequirementItem label="At least 8 characters" met={hasMinLength} />
-                                        <RequirementItem label="At least 1 number" met={hasNumber} />
-                                        <RequirementItem label="At least 1 lowercase letter" met={hasLowerCase} />
-                                        <RequirementItem label="At least 1 uppercase letter" met={hasUpperCase} />
-                                    </View>
+                            {/* Password Strength Meter */}
+                            {password.length > 0 && (
+                                <View style={styles.strengthMeterContainer}>
+                                    <PasswordStrengthMeter password={password} />
                                 </View>
                             )}
+
+                            {/* Password Requirements (visible when focused or has content) */}
+                            <PasswordRequirements
+                                password={password}
+                                isVisible={isPasswordFocused || password.length > 0}
+                            />
                         </View>
 
                         {/* Confirm Password */}
@@ -214,10 +205,14 @@ const styles = StyleSheet.create({
     headerRow: {
         flexDirection: 'row',
         alignItems: 'center',
-        gap: 66,
+        justifyContent: 'center', // Center content
         marginBottom: 32,
+        position: 'relative', // For absolute positioning of children
     },
     backBtn: {
+        position: 'absolute', // Take out of flow to center title
+        left: 0,
+        zIndex: 1,
         width: 34,
         height: 34,
         borderRadius: 9999,
@@ -283,6 +278,12 @@ const styles = StyleSheet.create({
         height: '100%',
     },
 
+    /* Password Strength Meter */
+    strengthMeterContainer: {
+        marginTop: 8,
+        marginBottom: 8,
+    },
+
     /* Password Requirements */
     requirementsContainer: {
         marginTop: 4,
@@ -324,8 +325,10 @@ const styles = StyleSheet.create({
     },
     nextBtn: {
         backgroundColor: '#3F52FF',
-        height: 50,
-        borderRadius: 12,
+        height: 44,
+        borderRadius: 8,
+        paddingHorizontal: 12,
+        paddingVertical: 12,
         alignItems: 'center',
         justifyContent: 'center',
     },
@@ -336,8 +339,10 @@ const styles = StyleSheet.create({
     },
     mobileBtn: {
         backgroundColor: '#11295A',
-        height: 50,
-        borderRadius: 12,
+        height: 44,
+        borderRadius: 8,
+        paddingHorizontal: 12,
+        paddingVertical: 12,
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'center',

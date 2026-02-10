@@ -109,11 +109,11 @@ export default function PhoneSignInScreen() {
                             style={styles.phoneInput}
                             placeholder={PHONE_PLACEHOLDER}
                             placeholderTextColor="#859BAB"
-                            value={formattedPhone}
+                            value={phoneNumber}
                             onChangeText={handlePhoneChange}
                             keyboardType="phone-pad"
-                            maxLength={15}
-                            editable={false}
+                            maxLength={9}
+                            editable={true}
                         />
                     </View>
 
@@ -173,16 +173,20 @@ const styles = StyleSheet.create({
     headerRow: {
         flexDirection: 'row',
         alignItems: 'center',
+        justifyContent: 'center', // Center content
         marginBottom: 32,
+        position: 'relative', // For absolute positioning of children
     },
     backBtn: {
+        position: 'absolute', // Take out of flow to center title
+        left: 0,
+        zIndex: 1,
         width: 34,
         height: 34,
         borderRadius: 9999,
         backgroundColor: '#ECEFF2',
         alignItems: 'center',
         justifyContent: 'center',
-        marginRight: 101,
     },
     headerTitle: {
         fontSize: 18,
@@ -285,8 +289,10 @@ const styles = StyleSheet.create({
         gap: 8,
     },
     button: {
-        height: 50,
-        borderRadius: 12,
+        height: 44,
+        borderRadius: 8,
+        paddingHorizontal: 12,
+        paddingVertical: 12,
         alignItems: 'center',
         justifyContent: 'center',
     },
