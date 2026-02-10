@@ -177,7 +177,9 @@ export default function PhoneVerificationScreen() {
                             {Array.from({ length: OTP_LENGTH }).map((_, index) => (
                                 <View key={index} style={styles.otpInputWrapper}>
                                     <TextInput
-                                        ref={(ref) => (inputRefs.current[index] = ref)}
+                                        ref={(ref) => {
+                                            if (ref) inputRefs.current[index] = ref;
+                                        }}
                                         style={[
                                             styles.otpInput,
                                             isError && styles.otpInputError,
