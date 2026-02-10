@@ -23,7 +23,6 @@ export type RootStackParamList = {
     PhoneVerification: { phoneNumber?: string } | undefined;
     EmailOTPVerification: { email?: string } | undefined;
     SetupProfile: { email?: string } | undefined;
-    EnableGeoLocation: undefined;
     SetupComplete: undefined;
 };
 
@@ -42,7 +41,6 @@ export default function Navigation() {
                 <Stack.Screen name="PhoneVerification" component={PhoneVerificationScreen} />
                 <Stack.Screen name="EmailOTPVerification" component={EmailOTPVerificationScreen} />
                 <Stack.Screen name="SetupProfile" component={SetupProfileScreen} />
-                <Stack.Screen name="EnableGeoLocation" component={EnableGeoLocationScreen} />
                 <Stack.Screen name="SetupComplete" component={SetupCompleteScreen} />
             </Stack.Navigator>
         </NavigationContainer>

@@ -507,8 +507,8 @@ export default function SetupProfileScreen() {
                             ]}
                             onPress={() => {
                                 if (isFormValid) {
-                                    // Navigate to EnableGeoLocation screen
-                                    navigation.navigate('EnableGeoLocation');
+                                    // Navigate to SetupComplete screen
+                                    navigation.navigate('SetupComplete');
                                 }
                             }}
                             disabled={!isFormValid}
