@@ -4,7 +4,6 @@ import {
     Text,
     StyleSheet,
     TouchableOpacity,
-    TextInput,
     ScrollView,
     KeyboardAvoidingView,
     Platform,
@@ -19,6 +18,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import PasswordStrengthMeter from '../components/PasswordStrengthMeter';
 import PasswordRequirements from '../components/PasswordRequirements';
+import ErrorInputField from '../components/ErrorInputField';
 
 // Enable LayoutAnimation on Android
 if (Platform.OS === 'android') {
@@ -51,6 +51,13 @@ export default function GetStartedScreen() {
     const isPasswordValid = hasMinLength && hasNumber && hasLowerCase && hasUpperCase;
     const isConfirmPasswordValid = password === confirmPassword && confirmPassword.length > 0;
     const isFormValid = isEmailValid && isPasswordValid && isConfirmPasswordValid;
+
+    // Error messages
+    const emailError = touchedEmail && email && !isEmailValid ? 'Please enter a valid email address' : '';
+    const confirmPasswordError =
+        touchedConfirmPassword && confirmPassword && password !== confirmPassword
+            ? 'Passwords must match'
+            : '';
 
 
     return (
@@ -90,61 +97,41 @@ export default function GetStartedScreen() {
                     {/* ── Form Fields ── */}
                     <View style={styles.fieldsContainer}>
                         {/* Email */}
-                        <View style={styles.fieldGroup}>
-                            <Text style={styles.fieldLabel}>Email Address</Text>
-                            <View style={[
-                                styles.inputBox,
-                                touchedEmail && !isEmailValid && styles.inputErrorBorder
-                            ]}>
-                                <TextInput
-                                    style={styles.inputText}
-                                    placeholder="example@email.com"
-                                    placeholderTextColor="#859bab"
-                                    value={email}
-                                    onChangeText={setEmail}
-                                    onBlur={() => setTouchedEmail(true)}
-                                    keyboardType="email-address"
-                                    autoCapitalize="none"
-                                />
-                            </View>
-                            {touchedEmail && !isEmailValid && (
-                                <Text style={styles.errorText}>Please enter a valid email address</Text>
-                            )}
-                        </View>
+                        <ErrorInputField
+                            label="Email Address"
+                            value={email}
+                            onChangeText={setEmail}
+                            placeholder="example@email.com"
+                            keyboardType="email-address"
+                            autoCapitalize="none"
+                            onBlur={() => setTouchedEmail(true)}
+                            error={emailError}
+                            isRequired={true}
+                        />
 
                         {/* Password */}
                         <View style={styles.fieldGroup}>
-                            <Text style={styles.fieldLabel}>Password</Text>
-                            <View style={[styles.inputBox, isPasswordFocused && styles.inputBoxFocused]}>
-                                <TextInput
-                                    style={styles.inputText}
-                                    placeholder=""
-                                    placeholderTextColor="#859bab"
-                                    value={password}
-                                    onChangeText={(text) => {
-                                        setPassword(text);
-                                        LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
-                                    }}
-                                    secureTextEntry={!showPassword}
-                                    onFocus={() => {
-                                        setIsPasswordFocused(true);
-                                        LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
-                                    }}
-                                    onBlur={() => {
-                                        setIsPasswordFocused(false);
-                                    }}
-                                />
-                                <TouchableOpacity
-                                    onPress={() => setShowPassword(!showPassword)}
-                                    hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-                                >
-                                    <Ionicons
-                                        name={showPassword ? 'eye-off-outline' : 'eye-outline'}
-                                        size={16}
-                                        color="#859bab"
-                                    />
-                                </TouchableOpacity>
-                            </View>
+                            <ErrorInputField
+                                label="Password"
+                                value={password}
+                                onChangeText={(text) => {
+                                    setPassword(text);
+                                    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+                                }}
+                                secureTextEntry={true}
+                                isPasswordVisible={showPassword}
+                                showPasswordToggle={true}
+                                onPasswordToggle={() => setShowPassword(!showPassword)}
+                                onFocus={() => {
+                                    setIsPasswordFocused(true);
+                                    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+                                }}
+                                onBlur={() => {
+                                    setIsPasswordFocused(false);
+                                }}
+                                placeholder=""
+                                isRequired={true}
+                            />
 
                             {/* Password Strength Meter */}
                             {password.length > 0 && (
@@ -161,36 +148,18 @@ export default function GetStartedScreen() {
                         </View>
 
                         {/* Confirm Password */}
-                        <View style={styles.fieldGroup}>
-                            <Text style={styles.fieldLabel}>Confirm Password</Text>
-                            <View style={[
-                                styles.inputBox,
-                                touchedConfirmPassword && !isConfirmPasswordValid && styles.inputErrorBorder
-                            ]}>
-                                <TextInput
-                                    style={styles.inputText}
-                                    placeholder=""
-                                    placeholderTextColor="#859bab"
-                                    value={confirmPassword}
-                                    onChangeText={setConfirmPassword}
-                                    onBlur={() => setTouchedConfirmPassword(true)}
-                                    secureTextEntry={!showConfirmPassword}
-                                />
-                                <TouchableOpacity
-                                    onPress={() => setShowConfirmPassword(!showConfirmPassword)}
-                                    hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-                                >
-                                    <Ionicons
-                                        name={showConfirmPassword ? 'eye-off-outline' : 'eye-outline'}
-                                        size={16}
-                                        color="#859bab"
-                                    />
-                                </TouchableOpacity>
-                            </View>
-                            {touchedConfirmPassword && !isConfirmPasswordValid && confirmPassword.length > 0 && (
-                                <Text style={styles.errorText}>Passwords do not match</Text>
-                            )}
-                        </View>
+                        <ErrorInputField
+                            label="Confirm Password"
+                            value={confirmPassword}
+                            onChangeText={setConfirmPassword}
+                            secureTextEntry={true}
+                            isPasswordVisible={showConfirmPassword}
+                            showPasswordToggle={true}
+                            onPasswordToggle={() => setShowConfirmPassword(!showConfirmPassword)}
+                            onBlur={() => setTouchedConfirmPassword(true)}
+                            error={confirmPasswordError}
+                            isRequired={true}
+                        />
                     </View>
                 </ScrollView>
 
@@ -274,81 +243,13 @@ const styles = StyleSheet.create({
         gap: 16,
     },
     fieldGroup: {
-        gap: 8, // Changed from 12 to 8 as requested
-    },
-    fieldLabel: {
-        fontSize: 14,
-        fontWeight: '600',
-        color: '#000000',
-        lineHeight: 22,
-    },
-    inputBox: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        backgroundColor: '#F9FAFB',
-        borderWidth: 1,
-        borderColor: '#D5DDE2',
-        borderRadius: 12,
-        height: 44,
-        paddingHorizontal: 8,
-    },
-    inputBoxFocused: {
-        borderColor: '#3F52FF', // Highlight when focused
-        backgroundColor: '#FFFFFF',
-    },
-    inputErrorBorder: {
-        borderColor: '#FF3B30', // Red border for error
-    },
-    errorText: {
-        fontSize: 12,
-        color: '#FF3B30',
-        marginTop: 4,
-        marginLeft: 4,
-    },
-    inputText: {
-        flex: 1,
-        fontSize: 16,
-        color: '#000000', // Ensure black text
-        height: '100%',
+        gap: 8,
     },
 
     /* Password Strength Meter */
     strengthMeterContainer: {
         marginTop: 8,
         marginBottom: 8,
-    },
-
-    /* Password Requirements */
-    requirementsContainer: {
-        marginTop: 4,
-        gap: 12,
-    },
-    divider: {
-        height: 1,
-        backgroundColor: '#ECEFF2',
-        width: '100%',
-    },
-    reqHeader: {
-        fontSize: 14,
-        fontWeight: '500',
-        color: '#000000',
-    },
-    reqList: {
-        gap: 6,
-    },
-    reqItem: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 8,
-    },
-    reqText: {
-        fontSize: 12,
-        fontWeight: '500',
-        color: '#668091',
-        letterSpacing: -0.25,
-    },
-    reqTextMet: {
-        color: '#4CAF50', // Green when met
     },
 
     /* Bottom Buttons */
