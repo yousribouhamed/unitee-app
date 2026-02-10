@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useRef } from 'react';
 import {
     View,
     Text,
@@ -9,15 +9,8 @@ import {
     KeyboardAvoidingView,
     Platform,
     Pressable,
+    Animated,
 } from 'react-native';
-import Animated, {
-    Easing,
-    runOnJS,
-    useAnimatedStyle,
-    useSharedValue,
-    withSpring,
-    withTiming,
-} from 'react-native-reanimated';
 import { Ionicons } from '@expo/vector-icons';
 
 const { height } = Dimensions.get('window');
@@ -27,6 +20,7 @@ interface LoginBottomSheetProps {
     onClose: () => void;
     onLogin: () => void;
     onSignUp: () => void;
+    onPhoneSignIn?: () => void;
 }
 
 export default function LoginBottomSheet({
@@ -34,9 +28,10 @@ export default function LoginBottomSheet({
     onClose,
     onLogin,
     onSignUp,
+    onPhoneSignIn,
 }: LoginBottomSheetProps) {
-    const translateY = useSharedValue(height);
-    const backdropOpacity = useSharedValue(0);
+    const translateY = useRef(new Animated.Value(height)).current;
+    const backdropOpacity = useRef(new Animated.Value(0)).current;
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
     const [showPassword, setShowPassword] = useState(false);
@@ -45,41 +40,36 @@ export default function LoginBottomSheet({
     useEffect(() => {
         if (isVisible) {
             setIsRendered(true);
-            translateY.value = withSpring(0, {
-                damping: 18,
-                stiffness: 180,
-                mass: 0.9,
-            });
-            backdropOpacity.value = withTiming(1, {
-                duration: 280,
-                easing: Easing.out(Easing.ease),
-            });
+            Animated.parallel([
+                Animated.spring(translateY, {
+                    toValue: 0,
+                    useNativeDriver: true,
+                }),
+                Animated.timing(backdropOpacity, {
+                    toValue: 1,
+                    duration: 280,
+                    useNativeDriver: true,
+                }),
+            ]).start();
         } else {
-            translateY.value = withTiming(
-                height,
-                { duration: 240, easing: Easing.in(Easing.cubic) },
-                (finished) => {
-                    if (finished) {
-                        runOnJS(setIsRendered)(false);
-                    }
-                }
-            );
-            backdropOpacity.value = withTiming(0, {
-                duration: 200,
-                easing: Easing.in(Easing.ease),
+            Animated.parallel([
+                Animated.timing(translateY, {
+                    toValue: height,
+                    duration: 240,
+                    useNativeDriver: true,
+                }),
+                Animated.timing(backdropOpacity, {
+                    toValue: 0,
+                    duration: 200,
+                    useNativeDriver: true,
+                }),
+            ]).start(() => {
+                setIsRendered(false);
             });
         }
     }, [isVisible]);
 
     if (!isRendered) return null;
-
-    const sheetStyle = useAnimatedStyle(() => ({
-        transform: [{ translateY: translateY.value }],
-    }));
-
-    const backdropStyle = useAnimatedStyle(() => ({
-        opacity: backdropOpacity.value,
-    }));
 
     return (
         <KeyboardAvoidingView
@@ -89,14 +79,14 @@ export default function LoginBottomSheet({
         >
             {/* Backdrop */}
             <Animated.View
-                style={[styles.backdrop, backdropStyle]}
+                style={[styles.backdrop, { opacity: backdropOpacity }]}
             >
                 <Pressable style={StyleSheet.absoluteFillObject} onPress={onClose} />
             </Animated.View>
 
             {/* Bottom Sheet */}
             <Animated.View
-                style={[styles.sheet, sheetStyle]}
+                style={[styles.sheet, { transform: [{ translateY }] }]}
             >
                 {/* ── Header: "Sign In" + Close ── */}
                 <View style={styles.header}>
@@ -174,6 +164,18 @@ export default function LoginBottomSheet({
                 >
                     <Text style={styles.loginBtnText}>Login</Text>
                 </TouchableOpacity>
+
+                {/* ── Phone Sign In Button ── */}
+                {onPhoneSignIn && (
+                    <TouchableOpacity
+                        style={styles.phoneSignInBtn}
+                        activeOpacity={0.85}
+                        onPress={onPhoneSignIn}
+                    >
+                        <Ionicons name="call" size={18} color="#3F52FF" style={{ marginRight: 8 }} />
+                        <Text style={styles.phoneSignInBtnText}>Sign in with mobile number</Text>
+                    </TouchableOpacity>
+                )}
 
                 {/* ── Footer ── */}
                 <View style={styles.footer}>
@@ -321,6 +323,23 @@ const styles = StyleSheet.create({
     loginBtnText: {
         color: '#FFFFFF',
         fontSize: 16,
+        fontWeight: '600',
+    },
+
+    /* Phone Sign In Button */
+    phoneSignInBtn: {
+        backgroundColor: '#F0F2FF',
+        borderRadius: 12,
+        paddingVertical: 12,
+        paddingHorizontal: 16,
+        alignItems: 'center',
+        justifyContent: 'center',
+        flexDirection: 'row',
+        marginBottom: 16,
+    },
+    phoneSignInBtnText: {
+        color: '#3F52FF',
+        fontSize: 14,
         fontWeight: '600',
     },
 

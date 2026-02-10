@@ -118,14 +118,7 @@ export default function LandingScreen() {
             </View>
 
             <View style={styles.contentContainer}>
-                {/* 3D Glass Logo */}
-                <View style={styles.logoContainer}>
-                    <Image
-                        source={require('../../assets/onboarding_logo_3d.png')}
-                        style={styles.logoImage}
-                        resizeMode="contain"
-                    />
-                </View>
+
 
                 {/* Card Stack Placeholder (Simulated) */}
                 <View style={styles.cardStackContainer}>
@@ -193,6 +186,10 @@ export default function LandingScreen() {
                     setIsLoginVisible(false);
                     navigation.navigate('Login');
                 }}
+                onPhoneSignIn={() => {
+                    setIsLoginVisible(false);
+                    navigation.navigate('PhoneSignIn');
+                }}
             />
         </View>
     );
@@ -213,7 +210,7 @@ const styles = StyleSheet.create({
     },
     contentContainer: {
         flex: 1,
-        justifyContent: 'space-between',
+        justifyContent: 'flex-end',
         paddingVertical: 60,
         alignItems: 'center',
     },
@@ -277,20 +274,13 @@ const styles = StyleSheet.create({
         color: '#fff',
         fontWeight: '700',
     },
-    logoContainer: {
-        marginTop: 40,
-        alignItems: 'center',
-    },
-    logoImage: {
-        width: 120,
-        height: 120,
-    },
+
     cardStackContainer: {
         width: width,
         height: 300,
         alignItems: 'center',
         justifyContent: 'center',
-        marginVertical: 20,
+        marginBottom: 34,
     },
     card: {
         width: 220,
