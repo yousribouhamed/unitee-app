@@ -101,7 +101,7 @@ export default function GetStartedScreen() {
                             label="Email Address"
                             value={email}
                             onChangeText={setEmail}
-                            placeholder="example@email.com"
+                            placeholder="you@example.com"
                             keyboardType="email-address"
                             autoCapitalize="none"
                             onBlur={() => setTouchedEmail(true)}
@@ -129,7 +129,7 @@ export default function GetStartedScreen() {
                                 onBlur={() => {
                                     setIsPasswordFocused(false);
                                 }}
-                                placeholder=""
+                                placeholder="Create a password"
                                 isRequired={true}
                             />
 
@@ -158,6 +158,7 @@ export default function GetStartedScreen() {
                             onPasswordToggle={() => setShowConfirmPassword(!showConfirmPassword)}
                             onBlur={() => setTouchedConfirmPassword(true)}
                             error={confirmPasswordError}
+                            placeholder="Re-enter your password"
                             isRequired={true}
                         />
                     </View>

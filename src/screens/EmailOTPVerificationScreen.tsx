@@ -181,7 +181,7 @@ export default function EmailOTPVerificationScreen() {
                                             isError && styles.otpInputError,
                                             focusedIndex === index && !isError && styles.otpInputFocused,
                                         ]}
-                                        placeholder="-"
+                                        placeholder="•"
                                         placeholderTextColor="#D5DDE2"
                                         value={otp[index] || ''}
                                         onChangeText={(text) => handleOtpChange(text, index)}

@@ -117,7 +117,7 @@ export default function LoginBottomSheet({
                         <View style={styles.inputBox}>
                             <TextInput
                                 style={styles.inputText}
-                                placeholder="yybouhamed@gmail.com"
+                                placeholder="you@example.com"
                                 placeholderTextColor="#859bab"
                                 value={email}
                                 onChangeText={setEmail}
@@ -133,7 +133,7 @@ export default function LoginBottomSheet({
                         <View style={styles.inputBox}>
                             <TextInput
                                 style={styles.inputText}
-                                placeholder="10581hh!@xx"
+                                placeholder="Enter your password"
                                 placeholderTextColor="#859bab"
                                 value={password}
                                 onChangeText={setPassword}

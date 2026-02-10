@@ -10,6 +10,7 @@ import {
     TextInput,
     Modal,
     FlatList,
+    Image,
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
@@ -19,6 +20,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import ErrorInputField from '../components/ErrorInputField';
 import DateTimePicker from '@react-native-community/datetimepicker';
+import AvatarUploadModal from '../components/AvatarUploadModal';
 
 type NavigationProp = StackNavigationProp<RootStackParamList, 'SetupProfile'>;
 type RoutePropType = RouteProp<RootStackParamList, 'SetupProfile'>;
@@ -72,6 +74,8 @@ export default function SetupProfileScreen() {
     const [countryDropdownVisible, setCountryDropdownVisible] = useState(false);
     const [cityDropdownVisible, setCityDropdownVisible] = useState(false);
     const [nationalityDropdownVisible, setNationalityDropdownVisible] = useState(false);
+    const [avatarUploadVisible, setAvatarUploadVisible] = useState(false);
+    const [avatarImage, setAvatarImage] = useState<string | null>(null);
 
     const [touchedFields, setTouchedFields] = useState<Set<string>>(new Set());
 
@@ -187,15 +191,33 @@ export default function SetupProfileScreen() {
                         <View style={[styles.stepperDot, styles.stepperActive]} />
                     </View>
 
-                    {/* Profile Picture Prompt */}
-                    <View style={styles.profilePrompt}>
-                        <View style={styles.profilePromptIcon}>
-                            <Ionicons name="camera" size={24} color="#3F52FF" />
-                        </View>
-                        <Text style={styles.profilePromptText}>
-                            You're 10x more likely to get noticed if you have a profile picture!
-                        </Text>
-                    </View>
+                    {/* Profile Picture Upload */}
+                    <TouchableOpacity
+                        style={styles.profilePrompt}
+                        onPress={() => setAvatarUploadVisible(true)}
+                        activeOpacity={0.7}
+                    >
+                        {avatarImage ? (
+                            <>
+                                <Image
+                                    source={{ uri: avatarImage }}
+                                    style={styles.avatarImage}
+                                />
+                                <View style={styles.avatarEditBadge}>
+                                    <Ionicons name="camera" size={14} color="#FFFFFF" />
+                                </View>
+                            </>
+                        ) : (
+                            <>
+                                <View style={styles.profilePromptIcon}>
+                                    <Ionicons name="camera" size={24} color="#3F52FF" />
+                                </View>
+                                <Text style={styles.profilePromptText}>
+                                    You're 10x more likely to get noticed if you have a profile picture!
+                                </Text>
+                            </>
+                        )}
+                    </TouchableOpacity>
 
                     {/* Form Fields */}
                     <View style={styles.formContainer}>
@@ -207,7 +229,7 @@ export default function SetupProfileScreen() {
                                 </Text>
                                 <TextInput
                                     style={styles.input}
-                                    placeholder="John"
+                                    placeholder="First name"
                                     placeholderTextColor="#859BAB"
                                     value={firstName}
                                     onChangeText={setFirstName}
@@ -220,7 +242,7 @@ export default function SetupProfileScreen() {
                                 </Text>
                                 <TextInput
                                     style={styles.input}
-                                    placeholder="Doe"
+                                    placeholder="Last name"
                                     placeholderTextColor="#859BAB"
                                     value={lastName}
                                     onChangeText={setLastName}
@@ -240,7 +262,7 @@ export default function SetupProfileScreen() {
                                 </View>
                                 <TextInput
                                     style={styles.phoneInput}
-                                    placeholder="50123456789"
+                                    placeholder="50 123 4567"
                                     placeholderTextColor="#859BAB"
                                     value={phoneNumber}
                                     onChangeText={setPhoneNumber}
@@ -263,7 +285,7 @@ export default function SetupProfileScreen() {
                                 <Ionicons name="calendar" size={18} color="#859BAB" />
                                 <TextInput
                                     style={styles.inputTextWithIcon}
-                                    placeholder="DD/MM/YYYY"
+                                    placeholder="Select date"
                                     placeholderTextColor="#859BAB"
                                     value={dateOfBirth}
                                     editable={false}
@@ -431,7 +453,7 @@ export default function SetupProfileScreen() {
                             </View>
                             <TextInput
                                 style={styles.textArea}
-                                placeholder="Enter your address"
+                                placeholder="Street, city, country"
                                 placeholderTextColor="#859BAB"
                                 value={address}
                                 onChangeText={setAddress}
@@ -449,7 +471,7 @@ export default function SetupProfileScreen() {
                                 <Text style={styles.linkedInPrefix}>linkedin.com/in/</Text>
                                 <TextInput
                                     style={styles.linkedInInput}
-                                    placeholder="yourprofile"
+                                    placeholder="your-handle"
                                     placeholderTextColor="#859BAB"
                                     value={linkedIn}
                                     onChangeText={setLinkedIn}
@@ -467,7 +489,7 @@ export default function SetupProfileScreen() {
                                 <Ionicons name="briefcase" size={18} color="#859BAB" />
                                 <TextInput
                                     style={styles.inputTextWithIcon}
-                                    placeholder="e.g. Product Manager"
+                                    placeholder="Your job title"
                                     placeholderTextColor="#859BAB"
                                     value={jobTitle}
                                     onChangeText={setJobTitle}
@@ -553,6 +575,16 @@ export default function SetupProfileScreen() {
                     onChange={handleDateChange}
                 />
             )}
+
+            {/* Avatar Upload Modal */}
+            <AvatarUploadModal
+                visible={avatarUploadVisible}
+                onClose={() => setAvatarUploadVisible(false)}
+                onImageSelected={(imageUri) => {
+                    setAvatarImage(imageUri);
+                }}
+                currentImage={avatarImage}
+            />
         </View>
     );
 }
@@ -624,6 +656,27 @@ const styles = StyleSheet.create({
         fontWeight: '500',
         color: '#3F52FF',
         lineHeight: 20,
+    },
+    avatarImage: {
+        width: '100%',
+        height: 220,
+        borderRadius: 12,
+    },
+    avatarEditBadge: {
+        position: 'absolute',
+        bottom: 12,
+        right: 12,
+        width: 40,
+        height: 40,
+        borderRadius: 20,
+        backgroundColor: '#3F52FF',
+        justifyContent: 'center',
+        alignItems: 'center',
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: 2 },
+        shadowOpacity: 0.25,
+        shadowRadius: 4,
+        elevation: 5,
     },
     formContainer: {
         gap: 20,

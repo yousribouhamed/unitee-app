@@ -12,6 +12,7 @@ import EmailOTPVerificationScreen from '../screens/EmailOTPVerificationScreen';
 import SetupProfileScreen from '../screens/SetupProfileScreen';
 import SetupCompleteScreen from '../screens/SetupCompleteScreen';
 import EnableGeoLocationScreen from '../screens/EnableGeoLocationScreen';
+import WelcomeScreen from '../screens/WelcomeScreen';
 
 export type RootStackParamList = {
     Splash: undefined;
@@ -24,6 +25,8 @@ export type RootStackParamList = {
     EmailOTPVerification: { email?: string } | undefined;
     SetupProfile: { email?: string } | undefined;
     SetupComplete: undefined;
+    EnableGeoLocation: undefined;
+    Welcome: undefined;
 };
 
 const Stack = createStackNavigator<RootStackParamList>();
@@ -42,6 +45,8 @@ export default function Navigation() {
                 <Stack.Screen name="EmailOTPVerification" component={EmailOTPVerificationScreen} />
                 <Stack.Screen name="SetupProfile" component={SetupProfileScreen} />
                 <Stack.Screen name="SetupComplete" component={SetupCompleteScreen} />
+                <Stack.Screen name="EnableGeoLocation" component={EnableGeoLocationScreen} />
+                <Stack.Screen name="Welcome" component={WelcomeScreen} />
             </Stack.Navigator>
         </NavigationContainer>
     );

@@ -1,0 +1,190 @@
+import React from 'react';
+import {
+    View,
+    Text,
+    StyleSheet,
+    TouchableOpacity,
+    Dimensions,
+    Image,
+} from 'react-native';
+import { StatusBar } from 'expo-status-bar';
+import { LinearGradient } from 'expo-linear-gradient';
+import { BlurView } from 'expo-blur';
+import { useNavigation } from '@react-navigation/native';
+import { StackNavigationProp } from '@react-navigation/stack';
+import { RootStackParamList } from '../navigation';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+const { width } = Dimensions.get('window');
+
+type NavigationProp = StackNavigationProp<RootStackParamList, 'Welcome'>;
+
+/* ── Background Image (Reused) ── */
+const bgImage = require('../assets/bg-setup-complete.png');
+
+export default function WelcomeScreen() {
+    const navigation = useNavigation<NavigationProp>();
+    const insets = useSafeAreaInsets();
+
+    const handleLetsGo = () => {
+        navigation.reset({
+            index: 0,
+            routes: [{ name: 'Landing' }],
+        });
+    };
+
+    return (
+        <View style={styles.container}>
+            <StatusBar style="dark" />
+
+            {/* ── Background Layer 1: Top Blue Gradient (147°) ── */}
+            <LinearGradient
+                colors={['rgba(63, 82, 255, 0)', '#3F52FF']}
+                locations={[0.39, 1.0]}
+                start={{ x: 0.25, y: 0 }}
+                end={{ x: 0.75, y: 1 }}
+                style={styles.topGradient}
+            />
+
+            {/* ── Background Layer 2: Abstract Image ── */}
+            <View style={styles.bgImageContainer}>
+                <Image
+                    source={bgImage}
+                    style={styles.bgImage}
+                    resizeMode="cover"
+                />
+            </View>
+
+            {/* ── Background Layer 3: Bottom Blurred Gradient ── */}
+            <View style={styles.blurContainer}>
+                <BlurView intensity={65} tint="default" style={styles.blurView}>
+                    <LinearGradient
+                        colors={['rgba(63, 82, 255, 0)', 'rgba(63, 82, 255, 0.3)']}
+                        locations={[0.02, 1.0]}
+                        start={{ x: 0.5, y: 0 }}
+                        end={{ x: 0.5, y: 1 }}
+                        style={StyleSheet.absoluteFill}
+                    />
+                </BlurView>
+            </View>
+
+            {/* ── Content: Title + Subtitle + Button ── */}
+            <View style={[styles.contentWrapper, { bottom: 37 + (insets.bottom > 0 ? insets.bottom : 0) }]}>
+                {/* Text Container */}
+                <View style={styles.textContainer}>
+                    <Text style={styles.title}>Welcome to Unitee Social!</Text>
+                    <Text style={styles.subtitle}>You're successfully logged in</Text>
+                </View>
+
+                {/* Let's GO! Button */}
+                <TouchableOpacity
+                    style={styles.button}
+                    activeOpacity={0.85}
+                    onPress={handleLetsGo}
+                >
+                    <Text style={styles.buttonText}>Let's GO!</Text>
+                </TouchableOpacity>
+            </View>
+
+            {/* ── Home Indicator ── */}
+            <View style={[styles.homeIndicatorArea, { bottom: insets.bottom > 0 ? insets.bottom - 13 : 8 }]}>
+                <View style={styles.homeIndicator} />
+            </View>
+        </View>
+    );
+}
+
+/* ── Styles ── */
+const styles = StyleSheet.create({
+    container: {
+        flex: 1,
+        backgroundColor: '#FFFFFF',
+    },
+
+    /* ── Background Layers ── */
+    topGradient: {
+        position: 'absolute',
+        top: 0,
+        left: 0,
+        width: width,
+        height: 610,
+    },
+    bgImageContainer: {
+        position: 'absolute',
+        bottom: 0,
+        left: (width - 1006) / 2, // Centered horizontally (wider than screen)
+        width: 1006,
+        height: 705,
+    },
+    bgImage: {
+        width: '100%',
+        height: '100%',
+    },
+    blurContainer: {
+        position: 'absolute',
+        left: 0,
+        right: 0,
+        bottom: 0,
+        height: 362,
+        overflow: 'hidden',
+    },
+    blurView: {
+        flex: 1,
+    },
+
+    /* ── Content ── */
+    contentWrapper: {
+        position: 'absolute',
+        left: 20,
+        right: 20,
+        alignItems: 'center',
+        gap: 24,
+    },
+    textContainer: {
+        alignItems: 'center',
+        gap: 12,
+    },
+    title: {
+        fontSize: 18,
+        fontWeight: '600',
+        color: '#FFFFFF',
+        textAlign: 'center',
+    },
+    subtitle: {
+        fontSize: 14,
+        fontWeight: '600',
+        color: '#B0BFC9',
+        textAlign: 'center',
+    },
+
+    /* ── Button ── */
+    button: {
+        width: '100%',
+        maxWidth: 353,
+        height: 44,
+        backgroundColor: '#FFFFFF',
+        borderRadius: 8,
+        alignItems: 'center',
+        justifyContent: 'center',
+        paddingHorizontal: 12,
+    },
+    buttonText: {
+        fontSize: 14,
+        fontWeight: 'bold',
+        color: '#3F52FF',
+    },
+
+    /* ── Home Indicator ── */
+    homeIndicatorArea: {
+        position: 'absolute',
+        left: 0,
+        right: 0,
+        alignItems: 'center',
+    },
+    homeIndicator: {
+        width: 135,
+        height: 5,
+        borderRadius: 100,
+        backgroundColor: '#FFFFFF',
+    },
+});
