@@ -15,6 +15,7 @@ import { StackNavigationProp } from '@react-navigation/stack';
 import { RootStackParamList } from '../navigation';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
+import Toast from '../components/Toast';
 
 type NavigationProp = StackNavigationProp<RootStackParamList, 'PhoneVerification'>;
 type RoutePropType = RouteProp<RootStackParamList, 'PhoneVerification'>;
@@ -32,6 +33,9 @@ export default function PhoneVerificationScreen() {
 
     const [otp, setOtp] = useState('');
     const [focusedIndex, setFocusedIndex] = useState<number | null>(null);
+    const [isError, setIsError] = useState(false);
+    const [showErrorToast, setShowErrorToast] = useState(false);
+    const [isLoading, setIsLoading] = useState(false);
     const inputRefs = useRef<(TextInput | null)[]>([]);
 
     useEffect(() => {
@@ -47,6 +51,12 @@ export default function PhoneVerificationScreen() {
     }, []);
 
     const handleOtpChange = (text: string, index: number) => {
+        // Clear error state when user starts typing
+        if (isError) {
+            setIsError(false);
+            setShowErrorToast(false);
+        }
+
         // Allow only digits
         const digit = text.replace(/\D/g, '');
 
@@ -80,12 +90,32 @@ export default function PhoneVerificationScreen() {
         }
     };
 
-    const handleVerify = () => {
+    const handleVerify = async () => {
         if (otp.length === OTP_LENGTH) {
-            // TODO: Call verification API
-            console.log('Verifying OTP:', otp);
-            // Navigate to next screen on success
-            navigation.navigate('Login');
+            setIsLoading(true);
+            try {
+                // TODO: Call verification API
+                // For now, simulate validation - correct OTP is "1234"
+                const correctOtp = '1234';
+
+                if (otp === correctOtp) {
+                    // Success - navigate to next screen
+                    navigation.navigate('Login');
+                } else {
+                    // Wrong OTP
+                    setIsError(true);
+                    setShowErrorToast(true);
+
+                    // Clear OTP and reset after a delay
+                    setTimeout(() => {
+                        setOtp('');
+                        setIsError(false);
+                        inputRefs.current[0]?.focus();
+                    }, 1500);
+                }
+            } finally {
+                setIsLoading(false);
+            }
         }
     };
 
@@ -105,6 +135,16 @@ export default function PhoneVerificationScreen() {
     return (
         <Animated.View style={[styles.container, { opacity: fadeAnim }]}>
             <StatusBar style="dark" />
+
+            {/* Error Toast */}
+            {showErrorToast && (
+                <Toast
+                    message="Wrong OTP, Please try again"
+                    type="error"
+                    duration={2000}
+                    onDismiss={() => setShowErrorToast(false)}
+                />
+            )}
 
             <KeyboardAvoidingView
                 style={{ flex: 1 }}
@@ -140,8 +180,9 @@ export default function PhoneVerificationScreen() {
                                         ref={(ref) => (inputRefs.current[index] = ref)}
                                         style={[
                                             styles.otpInput,
-                                            focusedIndex === index && styles.otpInputFocused,
-                                            otp[index] && styles.otpInputFilled,
+                                            isError && styles.otpInputError,
+                                            focusedIndex === index && !isError && styles.otpInputFocused,
+                                            otp[index] && !isError && styles.otpInputFilled,
                                         ]}
                                         value={otp[index] || ''}
                                         onChangeText={(text) => handleOtpChange(text, index)}
@@ -151,6 +192,7 @@ export default function PhoneVerificationScreen() {
                                         keyboardType="number-pad"
                                         maxLength={1}
                                         textAlign="center"
+                                        editable={!isLoading}
                                     />
                                 </View>
                             ))}
@@ -171,11 +213,11 @@ export default function PhoneVerificationScreen() {
                     <TouchableOpacity
                         style={[
                             styles.verifyBtn,
-                            !isOtpComplete && styles.verifyBtnDisabled,
+                            (!isOtpComplete || isLoading) && styles.verifyBtnDisabled,
                         ]}
                         onPress={handleVerify}
                         activeOpacity={0.85}
-                        disabled={!isOtpComplete}
+                        disabled={!isOtpComplete || isLoading}
                     >
                         <Text style={styles.verifyBtnText}>Verify</Text>
                     </TouchableOpacity>
@@ -282,6 +324,12 @@ const styles = StyleSheet.create({
     otpInputFilled: {
         borderColor: '#3F52FF',
         backgroundColor: '#FFFFFF',
+    },
+    otpInputError: {
+        borderColor: '#F43F42',
+        borderWidth: 2,
+        backgroundColor: '#F9FAFB',
+        color: '#F43F42',
     },
 
     /* ── Resend Code ── */

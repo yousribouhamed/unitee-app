@@ -38,12 +38,19 @@ export default function GetStartedScreen() {
     const [showPassword, setShowPassword] = useState(false);
     const [showConfirmPassword, setShowConfirmPassword] = useState(false);
     const [isPasswordFocused, setIsPasswordFocused] = useState(false);
+    const [touchedEmail, setTouchedEmail] = useState(false);
+    const [touchedConfirmPassword, setTouchedConfirmPassword] = useState(false);
 
     // Validation
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    const isEmailValid = emailRegex.test(email);
     const hasMinLength = password.length >= 8;
     const hasNumber = /\d/.test(password);
     const hasLowerCase = /[a-z]/.test(password);
     const hasUpperCase = /[A-Z]/.test(password);
+    const isPasswordValid = hasMinLength && hasNumber && hasLowerCase && hasUpperCase;
+    const isConfirmPasswordValid = password === confirmPassword && confirmPassword.length > 0;
+    const isFormValid = isEmailValid && isPasswordValid && isConfirmPasswordValid;
 
 
     return (
@@ -85,17 +92,24 @@ export default function GetStartedScreen() {
                         {/* Email */}
                         <View style={styles.fieldGroup}>
                             <Text style={styles.fieldLabel}>Email Address</Text>
-                            <View style={styles.inputBox}>
+                            <View style={[
+                                styles.inputBox,
+                                touchedEmail && !isEmailValid && styles.inputErrorBorder
+                            ]}>
                                 <TextInput
                                     style={styles.inputText}
-                                    placeholder=""
+                                    placeholder="example@email.com"
                                     placeholderTextColor="#859bab"
                                     value={email}
                                     onChangeText={setEmail}
+                                    onBlur={() => setTouchedEmail(true)}
                                     keyboardType="email-address"
                                     autoCapitalize="none"
                                 />
                             </View>
+                            {touchedEmail && !isEmailValid && (
+                                <Text style={styles.errorText}>Please enter a valid email address</Text>
+                            )}
                         </View>
 
                         {/* Password */}
@@ -149,13 +163,17 @@ export default function GetStartedScreen() {
                         {/* Confirm Password */}
                         <View style={styles.fieldGroup}>
                             <Text style={styles.fieldLabel}>Confirm Password</Text>
-                            <View style={styles.inputBox}>
+                            <View style={[
+                                styles.inputBox,
+                                touchedConfirmPassword && !isConfirmPasswordValid && styles.inputErrorBorder
+                            ]}>
                                 <TextInput
                                     style={styles.inputText}
                                     placeholder=""
                                     placeholderTextColor="#859bab"
                                     value={confirmPassword}
                                     onChangeText={setConfirmPassword}
+                                    onBlur={() => setTouchedConfirmPassword(true)}
                                     secureTextEntry={!showConfirmPassword}
                                 />
                                 <TouchableOpacity
@@ -169,6 +187,9 @@ export default function GetStartedScreen() {
                                     />
                                 </TouchableOpacity>
                             </View>
+                            {touchedConfirmPassword && !isConfirmPasswordValid && confirmPassword.length > 0 && (
+                                <Text style={styles.errorText}>Passwords do not match</Text>
+                            )}
                         </View>
                     </View>
                 </ScrollView>
@@ -176,7 +197,11 @@ export default function GetStartedScreen() {
                 {/* ── Bottom Buttons (pinned) ── */}
                 <View style={[styles.bottomButtons, { paddingBottom: insets.bottom + 8 }]}>
                     {/* Next – Primary */}
-                    <TouchableOpacity style={styles.nextBtn} activeOpacity={0.85}>
+                    <TouchableOpacity
+                        style={[styles.nextBtn, !isFormValid && styles.disabledBtn]}
+                        activeOpacity={0.85}
+                        disabled={!isFormValid}
+                    >
                         <Text style={styles.nextBtnText}>Next</Text>
                     </TouchableOpacity>
 
@@ -271,6 +296,15 @@ const styles = StyleSheet.create({
         borderColor: '#3F52FF', // Highlight when focused
         backgroundColor: '#FFFFFF',
     },
+    inputErrorBorder: {
+        borderColor: '#FF3B30', // Red border for error
+    },
+    errorText: {
+        fontSize: 12,
+        color: '#FF3B30',
+        marginTop: 4,
+        marginLeft: 4,
+    },
     inputText: {
         flex: 1,
         fontSize: 16,
@@ -336,6 +370,9 @@ const styles = StyleSheet.create({
         color: '#FFFFFF',
         fontSize: 16,
         fontWeight: '600',
+    },
+    disabledBtn: {
+        opacity: 0.5,
     },
     mobileBtn: {
         backgroundColor: '#11295A',
