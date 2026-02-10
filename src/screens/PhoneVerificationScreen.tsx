@@ -246,10 +246,15 @@ const styles = StyleSheet.create({
     headerContainer: {
         flexDirection: 'row',
         alignItems: 'center',
+        justifyContent: 'center', // Center content
         marginBottom: 66,
-        gap: 24,
+        position: 'relative', // For absolute positioning of back button
+        height: 34, // Ensure height matches button for alignment
     },
     backBtn: {
+        position: 'absolute',
+        left: 0,
+        zIndex: 1,
         width: 34,
         height: 34,
         borderRadius: 9999,

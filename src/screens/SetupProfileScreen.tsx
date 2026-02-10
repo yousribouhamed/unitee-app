@@ -665,6 +665,13 @@ const styles = StyleSheet.create({
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'space-between',
+        shadowColor: '#3F52FF',
+        shadowOffset: {
+            width: 0,
+            height: 0,
+        },
+        shadowOpacity: 0,
+        shadowRadius: 0,
     },
     dropdownButtonText: {
         fontSize: 16,
@@ -676,15 +683,27 @@ const styles = StyleSheet.create({
     },
     dropdownOverlay: {
         flex: 1,
-        backgroundColor: 'rgba(0, 0, 0, 0.5)',
+        backgroundColor: 'rgba(0, 0, 0, 0.3)',
         justifyContent: 'center',
     },
     dropdownMenu: {
         marginHorizontal: 20,
-        backgroundColor: '#FFFFFF',
-        borderRadius: 12,
+        backgroundColor: 'rgba(255, 255, 255, 0.85)',
+        borderRadius: 20,
         maxHeight: 300,
-    },
+        borderWidth: 1,
+        borderColor: 'rgba(255, 255, 255, 0.7)',
+        overflow: 'hidden',
+        // iOS liquid glass effect
+        shadowColor: '#000000',
+        shadowOffset: {
+            width: 0,
+            height: 8,
+        },
+        shadowOpacity: 0.15,
+        shadowRadius: 24,
+        elevation: 10,
+    } as any,
     dropdownItem: {
         paddingHorizontal: 16,
         paddingVertical: 12,
@@ -692,11 +711,12 @@ const styles = StyleSheet.create({
         justifyContent: 'space-between',
         alignItems: 'center',
         borderBottomWidth: 1,
-        borderBottomColor: '#ECEFF2',
+        borderBottomColor: 'rgba(213, 221, 226, 0.4)',
     },
     dropdownItemText: {
         fontSize: 16,
         color: '#000000',
+        fontWeight: '500',
     },
     textArea: {
         height: 149,

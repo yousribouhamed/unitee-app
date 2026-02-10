@@ -71,7 +71,7 @@ const styles = StyleSheet.create({
         lineHeight: 22,
     },
     requirementsList: {
-        gap: 6,
+        gap: 8,
     },
     requirementItem: {
         flexDirection: 'row',
