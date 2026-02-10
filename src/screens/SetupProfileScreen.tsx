@@ -18,6 +18,7 @@ import { RootStackParamList } from '../navigation';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import ErrorInputField from '../components/ErrorInputField';
+import DateTimePicker from '@react-native-community/datetimepicker';
 
 type NavigationProp = StackNavigationProp<RootStackParamList, 'SetupProfile'>;
 type RoutePropType = RouteProp<RootStackParamList, 'SetupProfile'>;
@@ -56,6 +57,8 @@ export default function SetupProfileScreen() {
     const [lastName, setLastName] = useState('');
     const [phoneNumber, setPhoneNumber] = useState('');
     const [dateOfBirth, setDateOfBirth] = useState('');
+    const [dateOfBirthValue, setDateOfBirthValue] = useState<Date | null>(null);
+    const [datePickerVisible, setDatePickerVisible] = useState(false);
     const [gender, setGender] = useState('');
     const [country, setCountry] = useState('');
     const [city, setCity] = useState('');
@@ -85,6 +88,24 @@ export default function SetupProfileScreen() {
 
     const handleFieldTouch = (field: string) => {
         setTouchedFields((prev) => new Set(prev).add(field));
+    };
+
+    const formatDate = (date: Date) => {
+        const day = `${date.getDate()}`.padStart(2, '0');
+        const month = `${date.getMonth() + 1}`.padStart(2, '0');
+        const year = date.getFullYear();
+        return `${day}/${month}/${year}`;
+    };
+
+    const handleDateChange = (_event: any, selected?: Date) => {
+        if (Platform.OS === 'android') {
+            setDatePickerVisible(false);
+        }
+        if (selected) {
+            setDateOfBirthValue(selected);
+            setDateOfBirth(formatDate(selected));
+            handleFieldTouch('dateOfBirth');
+        }
     };
 
     const renderDropdown = (
@@ -234,15 +255,19 @@ export default function SetupProfileScreen() {
                             <Text style={styles.fieldLabel}>
                                 Date of Birth<Text style={styles.required}>*</Text>
                             </Text>
-                            <TouchableOpacity style={styles.inputWithIcon}>
+                            <TouchableOpacity
+                                style={styles.inputWithIcon}
+                                onPress={() => setDatePickerVisible(true)}
+                                activeOpacity={0.7}
+                            >
                                 <Ionicons name="calendar" size={18} color="#859BAB" />
                                 <TextInput
                                     style={styles.inputTextWithIcon}
                                     placeholder="DD/MM/YYYY"
                                     placeholderTextColor="#859BAB"
                                     value={dateOfBirth}
-                                    onChangeText={setDateOfBirth}
                                     editable={false}
+                                    pointerEvents="none"
                                 />
                             </TouchableOpacity>
                         </View>
@@ -305,7 +330,7 @@ export default function SetupProfileScreen() {
                                 >
                                     {country
                                         ? COUNTRY_OPTIONS.find((opt) => opt.value === country)
-                                              ?.label
+                                            ?.label
                                         : 'Select Country'}
                                 </Text>
                                 <Ionicons
@@ -482,9 +507,8 @@ export default function SetupProfileScreen() {
                             ]}
                             onPress={() => {
                                 if (isFormValid) {
-                                    // TODO: Submit profile and navigate to main app
-                                    // For now, go back to previous screen
-                                    navigation.goBack();
+                                    // Navigate to EnableGeoLocation screen
+                                    navigation.navigate('EnableGeoLocation');
                                 }
                             }}
                             disabled={!isFormValid}
@@ -494,6 +518,41 @@ export default function SetupProfileScreen() {
                     </View>
                 </ScrollView>
             </KeyboardAvoidingView>
+
+            {datePickerVisible && Platform.OS === 'ios' && (
+                <Modal transparent animationType="slide" onRequestClose={() => setDatePickerVisible(false)}>
+                    <TouchableOpacity
+                        style={styles.datePickerOverlay}
+                        activeOpacity={1}
+                        onPress={() => setDatePickerVisible(false)}
+                    >
+                        <TouchableOpacity style={styles.datePickerSheet} activeOpacity={1}>
+                            <View style={styles.datePickerHeader}>
+                                <TouchableOpacity onPress={() => setDatePickerVisible(false)}>
+                                    <Text style={styles.datePickerDone}>Done</Text>
+                                </TouchableOpacity>
+                            </View>
+                            <DateTimePicker
+                                value={dateOfBirthValue ?? new Date(2000, 0, 1)}
+                                mode="date"
+                                display="spinner"
+                                maximumDate={new Date()}
+                                onChange={handleDateChange}
+                            />
+                        </TouchableOpacity>
+                    </TouchableOpacity>
+                </Modal>
+            )}
+
+            {datePickerVisible && Platform.OS === 'android' && (
+                <DateTimePicker
+                    value={dateOfBirthValue ?? new Date(2000, 0, 1)}
+                    mode="date"
+                    display="default"
+                    maximumDate={new Date()}
+                    onChange={handleDateChange}
+                />
+            )}
         </View>
     );
 }
@@ -800,6 +859,30 @@ const styles = StyleSheet.create({
     },
     signUpBtnText: {
         color: '#FFFFFF',
+        fontSize: 16,
+        fontWeight: '600',
+    },
+    datePickerOverlay: {
+        flex: 1,
+        backgroundColor: 'rgba(0, 0, 0, 0.3)',
+        justifyContent: 'flex-end',
+    },
+    datePickerSheet: {
+        backgroundColor: '#FFFFFF',
+        borderTopLeftRadius: 12,
+        borderTopRightRadius: 12,
+        paddingBottom: 24,
+    },
+    datePickerHeader: {
+        alignItems: 'flex-end',
+        paddingHorizontal: 16,
+        paddingTop: 12,
+        paddingBottom: 8,
+        borderBottomWidth: 1,
+        borderBottomColor: '#ECEFF2',
+    },
+    datePickerDone: {
+        color: '#3F52FF',
         fontSize: 16,
         fontWeight: '600',
     },
