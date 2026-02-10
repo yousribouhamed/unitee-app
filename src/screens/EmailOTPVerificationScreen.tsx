@@ -101,7 +101,7 @@ export default function EmailOTPVerificationScreen() {
             setIsLoading(true);
             try {
                 // TODO: Call verification API
-                const correctOtp = '1234';
+                const correctOtp = '0000';
 
                 if (otp === correctOtp) {
                     // Success - navigate to SetupProfile
