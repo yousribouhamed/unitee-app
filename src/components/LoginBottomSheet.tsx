@@ -1,0 +1,343 @@
+import React, { useEffect, useState } from 'react';
+import {
+    View,
+    Text,
+    StyleSheet,
+    TouchableOpacity,
+    TextInput,
+    Dimensions,
+    KeyboardAvoidingView,
+    Platform,
+    Pressable,
+} from 'react-native';
+import Animated, {
+    Easing,
+    runOnJS,
+    useAnimatedStyle,
+    useSharedValue,
+    withSpring,
+    withTiming,
+} from 'react-native-reanimated';
+import { Ionicons } from '@expo/vector-icons';
+
+const { height } = Dimensions.get('window');
+
+interface LoginBottomSheetProps {
+    isVisible: boolean;
+    onClose: () => void;
+    onLogin: () => void;
+    onSignUp: () => void;
+}
+
+export default function LoginBottomSheet({
+    isVisible,
+    onClose,
+    onLogin,
+    onSignUp,
+}: LoginBottomSheetProps) {
+    const translateY = useSharedValue(height);
+    const backdropOpacity = useSharedValue(0);
+    const [email, setEmail] = useState('');
+    const [password, setPassword] = useState('');
+    const [showPassword, setShowPassword] = useState(false);
+    const [isRendered, setIsRendered] = useState(isVisible);
+
+    useEffect(() => {
+        if (isVisible) {
+            setIsRendered(true);
+            translateY.value = withSpring(0, {
+                damping: 18,
+                stiffness: 180,
+                mass: 0.9,
+            });
+            backdropOpacity.value = withTiming(1, {
+                duration: 280,
+                easing: Easing.out(Easing.ease),
+            });
+        } else {
+            translateY.value = withTiming(
+                height,
+                { duration: 240, easing: Easing.in(Easing.cubic) },
+                (finished) => {
+                    if (finished) {
+                        runOnJS(setIsRendered)(false);
+                    }
+                }
+            );
+            backdropOpacity.value = withTiming(0, {
+                duration: 200,
+                easing: Easing.in(Easing.ease),
+            });
+        }
+    }, [isVisible]);
+
+    if (!isRendered) return null;
+
+    const sheetStyle = useAnimatedStyle(() => ({
+        transform: [{ translateY: translateY.value }],
+    }));
+
+    const backdropStyle = useAnimatedStyle(() => ({
+        opacity: backdropOpacity.value,
+    }));
+
+    return (
+        <KeyboardAvoidingView
+            behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+            style={styles.overlay}
+            pointerEvents="box-none"
+        >
+            {/* Backdrop */}
+            <Animated.View
+                style={[styles.backdrop, backdropStyle]}
+            >
+                <Pressable style={StyleSheet.absoluteFillObject} onPress={onClose} />
+            </Animated.View>
+
+            {/* Bottom Sheet */}
+            <Animated.View
+                style={[styles.sheet, sheetStyle]}
+            >
+                {/* ── Header: "Sign In" + Close ── */}
+                <View style={styles.header}>
+                    <View style={{ width: 34 }} />
+                    <Text style={styles.headerTitle}>Sign In</Text>
+                    <TouchableOpacity style={styles.closeBtn} onPress={onClose}>
+                        <Ionicons name="close" size={16} color="#000" />
+                    </TouchableOpacity>
+                </View>
+
+                {/* ── Apple Sign-In ── */}
+                <TouchableOpacity style={styles.appleBtn} activeOpacity={0.7}>
+                    <Ionicons name="logo-apple" size={24} color="#000" />
+                    <Text style={styles.appleBtnText}>Apple</Text>
+                </TouchableOpacity>
+
+                {/* ── Divider ── */}
+                <View style={styles.dividerRow}>
+                    <View style={styles.dividerLine} />
+                    <Text style={styles.dividerText}>or sign in with email</Text>
+                    <View style={styles.dividerLine} />
+                </View>
+
+                {/* ── Email Input ── */}
+                <View style={styles.fieldGroup}>
+                    <View style={styles.field}>
+                        <Text style={styles.fieldLabel}>Email Address</Text>
+                        <View style={styles.inputBox}>
+                            <TextInput
+                                style={styles.inputText}
+                                placeholder="yybouhamed@gmail.com"
+                                placeholderTextColor="#859bab"
+                                value={email}
+                                onChangeText={setEmail}
+                                keyboardType="email-address"
+                                autoCapitalize="none"
+                            />
+                        </View>
+                    </View>
+
+                    {/* ── Password Input ── */}
+                    <View style={styles.field}>
+                        <Text style={styles.fieldLabel}>Password</Text>
+                        <View style={styles.inputBox}>
+                            <TextInput
+                                style={styles.inputText}
+                                placeholder="10581hh!@xx"
+                                placeholderTextColor="#859bab"
+                                value={password}
+                                onChangeText={setPassword}
+                                secureTextEntry={!showPassword}
+                            />
+                            <TouchableOpacity
+                                onPress={() => setShowPassword(!showPassword)}
+                                hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                            >
+                                <Ionicons
+                                    name={showPassword ? 'eye-off-outline' : 'eye-outline'}
+                                    size={18}
+                                    color="#859bab"
+                                />
+                            </TouchableOpacity>
+                        </View>
+                        <TouchableOpacity style={styles.forgotRow}>
+                            <Text style={styles.forgotText}>Forget Password?</Text>
+                        </TouchableOpacity>
+                    </View>
+                </View>
+
+                {/* ── Login Button ── */}
+                <TouchableOpacity
+                    style={styles.loginBtn}
+                    activeOpacity={0.85}
+                    onPress={onLogin}
+                >
+                    <Text style={styles.loginBtnText}>Login</Text>
+                </TouchableOpacity>
+
+                {/* ── Footer ── */}
+                <View style={styles.footer}>
+                    <Text style={styles.footerText}>Don't have any account? </Text>
+                    <TouchableOpacity onPress={onSignUp}>
+                        <Text style={styles.footerLink}>Sign Up here</Text>
+                    </TouchableOpacity>
+                </View>
+            </Animated.View>
+        </KeyboardAvoidingView>
+    );
+}
+
+/* ─── Figma-exact styles (node 36:1883) ─── */
+const styles = StyleSheet.create({
+    overlay: {
+        ...StyleSheet.absoluteFillObject,
+        justifyContent: 'flex-end',
+        zIndex: 1000,
+    },
+    backdrop: {
+        ...StyleSheet.absoluteFillObject,
+        backgroundColor: 'rgba(0,0,0,0.5)',
+    },
+
+    /* Sheet */
+    sheet: {
+        backgroundColor: '#FFFFFF',
+        borderTopLeftRadius: 12,
+        borderTopRightRadius: 12,
+        paddingTop: 16,
+        paddingHorizontal: 16,
+        paddingBottom: 37,
+    },
+
+    /* Header */
+    header: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        marginBottom: 16,
+    },
+    headerTitle: {
+        fontSize: 18,
+        fontWeight: '600',
+        color: '#000000',
+        textAlign: 'center',
+    },
+    closeBtn: {
+        width: 34,
+        height: 34,
+        borderRadius: 9999,
+        backgroundColor: '#ECEFF2',
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+
+    /* Apple */
+    appleBtn: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+        backgroundColor: '#ECEFF2',
+        borderRadius: 10,
+        height: 44,
+        gap: 12,
+        marginBottom: 8,
+    },
+    appleBtnText: {
+        fontSize: 18,
+        fontWeight: '500',
+        color: '#000000',
+    },
+
+    /* Divider */
+    dividerRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 8,
+        marginBottom: 16,
+    },
+    dividerLine: {
+        flex: 1,
+        height: 1,
+        backgroundColor: '#B0BFC9',
+    },
+    dividerText: {
+        color: '#B0BFC9',
+        fontSize: 16,
+        fontWeight: '700',
+    },
+
+    /* Fields */
+    fieldGroup: {
+        gap: 24,
+        marginBottom: 48,
+    },
+    field: {
+        gap: 8,
+    },
+    fieldLabel: {
+        fontSize: 14,
+        fontWeight: '600',
+        color: '#000000',
+        lineHeight: 22,
+    },
+    inputBox: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        backgroundColor: '#F9FAFB',
+        borderWidth: 1,
+        borderColor: '#D5DDE2',
+        borderRadius: 12,
+        height: 44,
+        paddingHorizontal: 8,
+        gap: 8,
+    },
+    inputText: {
+        flex: 1,
+        fontSize: 16,
+        fontWeight: '700',
+        color: '#000000',
+    },
+
+    /* Forget */
+    forgotRow: {
+        alignSelf: 'flex-end',
+    },
+    forgotText: {
+        fontSize: 14,
+        fontWeight: '600',
+        color: '#859BAB',
+        lineHeight: 22,
+    },
+
+    /* Login Button */
+    loginBtn: {
+        backgroundColor: '#3F52FF',
+        height: 50,
+        borderRadius: 12,
+        alignItems: 'center',
+        justifyContent: 'center',
+        marginBottom: 12,
+    },
+    loginBtnText: {
+        color: '#FFFFFF',
+        fontSize: 16,
+        fontWeight: '600',
+    },
+
+    /* Footer */
+    footer: {
+        flexDirection: 'row',
+        justifyContent: 'center',
+        alignItems: 'center',
+    },
+    footerText: {
+        color: '#516778',
+        fontSize: 16,
+    },
+    footerLink: {
+        color: '#000000',
+        fontSize: 16,
+        fontWeight: '700',
+        textDecorationLine: 'underline',
+    },
+});

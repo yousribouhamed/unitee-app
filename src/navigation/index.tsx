@@ -1,0 +1,32 @@
+import React from 'react';
+import { NavigationContainer } from '@react-navigation/native';
+import { createStackNavigator } from '@react-navigation/stack';
+import SplashScreen from '../screens/SplashScreen';
+import OnboardingScreen from '../screens/OnboardingScreen';
+import LandingScreen from '../screens/LandingScreen';
+import LoginScreen from '../screens/LoginScreen';
+import GetStartedScreen from '../screens/GetStartedScreen';
+
+export type RootStackParamList = {
+    Splash: undefined;
+    Onboarding: undefined;
+    Landing: undefined;
+    Login: undefined;
+    GetStarted: undefined;
+};
+
+const Stack = createStackNavigator<RootStackParamList>();
+
+export default function Navigation() {
+    return (
+        <NavigationContainer>
+            <Stack.Navigator screenOptions={{ headerShown: false }}>
+                <Stack.Screen name="Splash" component={SplashScreen} />
+                <Stack.Screen name="Onboarding" component={OnboardingScreen} />
+                <Stack.Screen name="Landing" component={LandingScreen} />
+                <Stack.Screen name="Login" component={LoginScreen} />
+                <Stack.Screen name="GetStarted" component={GetStartedScreen} />
+            </Stack.Navigator>
+        </NavigationContainer>
+    );
+}
