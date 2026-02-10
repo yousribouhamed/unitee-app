@@ -60,17 +60,11 @@ export default function SetupCompleteScreen() {
 
     const handleAllow = () => {
         // TODO: Request notification permissions
-        navigation.reset({
-            index: 0,
-            routes: [{ name: 'Landing' }],
-        });
+        navigation.navigate('EnableGeoLocation');
     };
 
     const handleLater = () => {
-        navigation.reset({
-            index: 0,
-            routes: [{ name: 'Landing' }],
-        });
+        navigation.navigate('EnableGeoLocation');
     };
 
     return (
@@ -182,7 +176,7 @@ function BenefitItem({ icon, text }: { icon: string; text: string }) {
 const styles = StyleSheet.create({
     container: {
         flex: 1,
-        backgroundColor: '#000000',
+        backgroundColor: '#FFFFFF',
     },
 
     /* ── Background Layers ── */
