@@ -268,7 +268,7 @@ const styles = StyleSheet.create({
     /* ── Phone Info ── */
     phoneInfoContainer: {
         alignItems: 'center',
-        marginBottom: 92,
+        marginBottom: 41,
         gap: 8,
     },
     phoneInfoLabel: {

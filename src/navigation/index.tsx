@@ -8,6 +8,8 @@ import LoginScreen from '../screens/LoginScreen';
 import GetStartedScreen from '../screens/GetStartedScreen';
 import PhoneSignInScreen from '../screens/PhoneSignInScreen';
 import PhoneVerificationScreen from '../screens/PhoneVerificationScreen';
+import EmailOTPVerificationScreen from '../screens/EmailOTPVerificationScreen';
+import SetupProfileScreen from '../screens/SetupProfileScreen';
 
 export type RootStackParamList = {
     Splash: undefined;
@@ -17,6 +19,8 @@ export type RootStackParamList = {
     GetStarted: undefined;
     PhoneSignIn: undefined;
     PhoneVerification: { phoneNumber?: string } | undefined;
+    EmailOTPVerification: { email?: string } | undefined;
+    SetupProfile: { email?: string } | undefined;
 };
 
 const Stack = createStackNavigator<RootStackParamList>();
@@ -32,6 +36,8 @@ export default function Navigation() {
                 <Stack.Screen name="GetStarted" component={GetStartedScreen} />
                 <Stack.Screen name="PhoneSignIn" component={PhoneSignInScreen} />
                 <Stack.Screen name="PhoneVerification" component={PhoneVerificationScreen} />
+                <Stack.Screen name="EmailOTPVerification" component={EmailOTPVerificationScreen} />
+                <Stack.Screen name="SetupProfile" component={SetupProfileScreen} />
             </Stack.Navigator>
         </NavigationContainer>
     );

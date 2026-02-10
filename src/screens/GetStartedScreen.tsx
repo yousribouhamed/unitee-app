@@ -170,12 +170,20 @@ export default function GetStartedScreen() {
                         style={[styles.nextBtn, !isFormValid && styles.disabledBtn]}
                         activeOpacity={0.85}
                         disabled={!isFormValid}
+                        onPress={() =>
+                            isFormValid &&
+                            navigation.navigate('EmailOTPVerification', { email })
+                        }
                     >
                         <Text style={styles.nextBtnText}>Next</Text>
                     </TouchableOpacity>
 
                     {/* Sign In with Mobile Number – Neutral */}
-                    <TouchableOpacity style={styles.mobileBtn} activeOpacity={0.85}>
+                    <TouchableOpacity
+                        style={styles.mobileBtn}
+                        activeOpacity={0.85}
+                        onPress={() => navigation.navigate('PhoneSignIn')}
+                    >
                         <Ionicons name="phone-portrait-outline" size={16} color="#fff" style={{ marginRight: 8 }} />
                         <Text style={styles.mobileBtnText}>Sign In with Mobile Number</Text>
                     </TouchableOpacity>
