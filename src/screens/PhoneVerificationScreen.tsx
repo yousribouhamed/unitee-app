@@ -1,0 +1,327 @@
+import React, { useState, useRef, useEffect } from 'react';
+import {
+    View,
+    Text,
+    StyleSheet,
+    TouchableOpacity,
+    TextInput,
+    KeyboardAvoidingView,
+    Platform,
+    Animated,
+} from 'react-native';
+import { StatusBar } from 'expo-status-bar';
+import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
+import { StackNavigationProp } from '@react-navigation/stack';
+import { RootStackParamList } from '../navigation';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Ionicons } from '@expo/vector-icons';
+
+type NavigationProp = StackNavigationProp<RootStackParamList, 'PhoneVerification'>;
+type RoutePropType = RouteProp<RootStackParamList, 'PhoneVerification'>;
+
+const OTP_LENGTH = 4;
+
+export default function PhoneVerificationScreen() {
+    const navigation = useNavigation<NavigationProp>();
+    const route = useRoute<RoutePropType>();
+    const insets = useSafeAreaInsets();
+    const fadeAnim = useRef(new Animated.Value(0)).current;
+
+    // Get phone number from route params, or use default
+    const phoneNumber = route.params?.phoneNumber || '+971 50562272193';
+
+    const [otp, setOtp] = useState('');
+    const [focusedIndex, setFocusedIndex] = useState<number | null>(null);
+    const inputRefs = useRef<(TextInput | null)[]>([]);
+
+    useEffect(() => {
+        // Fade in animation
+        Animated.timing(fadeAnim, {
+            toValue: 1,
+            duration: 300,
+            useNativeDriver: true,
+        }).start();
+
+        // Focus first input
+        inputRefs.current[0]?.focus();
+    }, []);
+
+    const handleOtpChange = (text: string, index: number) => {
+        // Allow only digits
+        const digit = text.replace(/\D/g, '');
+
+        if (digit.length > 1) {
+            // Handle paste
+            const otpArray = digit.slice(0, OTP_LENGTH).split('');
+            const newOtp = otpArray.join('');
+            setOtp(newOtp);
+
+            // Focus last input or next empty one
+            const nextIndex = Math.min(otpArray.length, OTP_LENGTH - 1);
+            inputRefs.current[nextIndex]?.focus();
+        } else {
+            // Single digit
+            const otpArray = otp.split('');
+            otpArray[index] = digit;
+            const newOtp = otpArray.join('');
+            setOtp(newOtp);
+
+            // Auto-move to next field
+            if (digit && index < OTP_LENGTH - 1) {
+                inputRefs.current[index + 1]?.focus();
+            }
+        }
+    };
+
+    const handleKeyPress = (e: any, index: number) => {
+        if (e.nativeEvent.key === 'Backspace' && !otp[index] && index > 0) {
+            // Move to previous field on backspace if current is empty
+            inputRefs.current[index - 1]?.focus();
+        }
+    };
+
+    const handleVerify = () => {
+        if (otp.length === OTP_LENGTH) {
+            // TODO: Call verification API
+            console.log('Verifying OTP:', otp);
+            // Navigate to next screen on success
+            navigation.navigate('Login');
+        }
+    };
+
+    const handleResendCode = () => {
+        setOtp('');
+        inputRefs.current[0]?.focus();
+        // TODO: Call resend OTP API
+        console.log('Resending OTP');
+    };
+
+    const handleBack = () => {
+        navigation.goBack();
+    };
+
+    const isOtpComplete = otp.length === OTP_LENGTH;
+
+    return (
+        <Animated.View style={[styles.container, { opacity: fadeAnim }]}>
+            <StatusBar style="dark" />
+
+            <KeyboardAvoidingView
+                style={{ flex: 1 }}
+                behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+            >
+                <View style={[styles.content, { paddingTop: insets.top + 20 }]}>
+                    {/* ── Header: Back + Title ── */}
+                    <View style={styles.headerContainer}>
+                        <TouchableOpacity
+                            style={styles.backBtn}
+                            onPress={handleBack}
+                            activeOpacity={0.7}
+                        >
+                            <Ionicons name="chevron-back" size={16} color="#000" />
+                        </TouchableOpacity>
+                        <Text style={styles.headerTitle}>Verify your phone</Text>
+                    </View>
+
+                    {/* ── Phone Info ── */}
+                    <View style={styles.phoneInfoContainer}>
+                        <Text style={styles.phoneInfoLabel}>We sent a verification code to</Text>
+                        <Text style={styles.phoneNumber}>{phoneNumber}</Text>
+                    </View>
+
+                    {/* ── OTP Input ── */}
+                    <View style={styles.otpContainer}>
+                        <Text style={styles.otpLabel}>Enter Verification Code</Text>
+
+                        <View style={styles.otpInputsRow}>
+                            {Array.from({ length: OTP_LENGTH }).map((_, index) => (
+                                <View key={index} style={styles.otpInputWrapper}>
+                                    <TextInput
+                                        ref={(ref) => (inputRefs.current[index] = ref)}
+                                        style={[
+                                            styles.otpInput,
+                                            focusedIndex === index && styles.otpInputFocused,
+                                            otp[index] && styles.otpInputFilled,
+                                        ]}
+                                        value={otp[index] || ''}
+                                        onChangeText={(text) => handleOtpChange(text, index)}
+                                        onKeyPress={(e) => handleKeyPress(e, index)}
+                                        onFocus={() => setFocusedIndex(index)}
+                                        onBlur={() => setFocusedIndex(null)}
+                                        keyboardType="number-pad"
+                                        maxLength={1}
+                                        textAlign="center"
+                                    />
+                                </View>
+                            ))}
+                        </View>
+
+                        {/* Resend Code Link */}
+                        <View style={styles.resendContainer}>
+                            <Text style={styles.resendText}>Didn't receive the code? </Text>
+                            <TouchableOpacity onPress={handleResendCode}>
+                                <Text style={styles.resendLink}>Resend Code</Text>
+                            </TouchableOpacity>
+                        </View>
+                    </View>
+
+                    <View style={{ flex: 1 }} />
+
+                    {/* ── Verify Button ── */}
+                    <TouchableOpacity
+                        style={[
+                            styles.verifyBtn,
+                            !isOtpComplete && styles.verifyBtnDisabled,
+                        ]}
+                        onPress={handleVerify}
+                        activeOpacity={0.85}
+                        disabled={!isOtpComplete}
+                    >
+                        <Text style={styles.verifyBtnText}>Verify</Text>
+                    </TouchableOpacity>
+
+                    {/* Safe Area bottom padding */}
+                    <View style={{ height: insets.bottom + 20 }} />
+                </View>
+            </KeyboardAvoidingView>
+        </Animated.View>
+    );
+}
+
+const styles = StyleSheet.create({
+    container: {
+        flex: 1,
+        backgroundColor: '#FFFFFF',
+    },
+    content: {
+        flex: 1,
+        paddingHorizontal: 20,
+    },
+
+    /* ── Header ── */
+    headerContainer: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        marginBottom: 66,
+        gap: 24,
+    },
+    backBtn: {
+        width: 34,
+        height: 34,
+        borderRadius: 9999,
+        backgroundColor: '#ECEFF2',
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    headerTitle: {
+        fontSize: 18,
+        fontWeight: '600',
+        color: '#000000',
+        letterSpacing: 0,
+        lineHeight: 22,
+    },
+
+    /* ── Phone Info ── */
+    phoneInfoContainer: {
+        alignItems: 'center',
+        marginBottom: 92,
+        gap: 8,
+    },
+    phoneInfoLabel: {
+        fontSize: 14,
+        fontWeight: '600',
+        color: '#859BAB',
+        textAlign: 'center',
+        lineHeight: 22,
+    },
+    phoneNumber: {
+        fontSize: 18,
+        fontWeight: '400',
+        color: '#000000',
+        letterSpacing: -0.4316,
+        lineHeight: 28,
+    },
+
+    /* ── OTP Input ── */
+    otpContainer: {
+        gap: 16,
+        marginBottom: 48,
+    },
+    otpLabel: {
+        fontSize: 14,
+        fontWeight: '600',
+        color: '#859BAB',
+        textAlign: 'center',
+        lineHeight: 22,
+    },
+    otpInputsRow: {
+        flexDirection: 'row',
+        gap: 16,
+        justifyContent: 'center',
+    },
+    otpInputWrapper: {
+        flex: 1,
+        maxWidth: 60,
+    },
+    otpInput: {
+        width: '100%',
+        height: 44,
+        backgroundColor: '#F9FAFB',
+        borderWidth: 1,
+        borderColor: '#D5DDE2',
+        borderRadius: 12,
+        fontSize: 20,
+        fontWeight: '600',
+        color: '#000000',
+        textAlign: 'center',
+    },
+    otpInputFocused: {
+        borderColor: '#3F52FF',
+        backgroundColor: '#F0F2FF',
+    },
+    otpInputFilled: {
+        borderColor: '#3F52FF',
+        backgroundColor: '#FFFFFF',
+    },
+
+    /* ── Resend Code ── */
+    resendContainer: {
+        flexDirection: 'row',
+        justifyContent: 'center',
+        alignItems: 'center',
+        flexWrap: 'wrap',
+    },
+    resendText: {
+        fontSize: 14,
+        fontWeight: '600',
+        color: '#859BAB',
+        lineHeight: 22,
+    },
+    resendLink: {
+        fontSize: 14,
+        fontWeight: '600',
+        color: '#3F52FF',
+        lineHeight: 22,
+        textDecorationLine: 'underline',
+    },
+
+    /* ── Verify Button ── */
+    verifyBtn: {
+        width: '100%',
+        height: 50,
+        backgroundColor: '#3F52FF',
+        borderRadius: 12,
+        alignItems: 'center',
+        justifyContent: 'center',
+        marginBottom: 12,
+    },
+    verifyBtnText: {
+        color: '#FFFFFF',
+        fontSize: 16,
+        fontWeight: '600',
+        lineHeight: 20,
+    },
+    verifyBtnDisabled: {
+        opacity: 0.5,
+    },
+});

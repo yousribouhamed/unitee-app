@@ -47,8 +47,9 @@ export default function PhoneSignInScreen() {
 
     const handleNext = () => {
         if (phoneNumber.length === 9) {
-            // Navigate to OTP verification screen
-            navigation.navigate('GetStarted');
+            // Navigate to OTP verification screen with phone number
+            const fullPhoneNumber = `${COUNTRY_CODE} ${phoneNumber}`;
+            navigation.navigate('PhoneVerification', { phoneNumber: fullPhoneNumber });
         }
     };
 
