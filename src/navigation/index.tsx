@@ -13,6 +13,8 @@ import SetupProfileScreen from '../screens/SetupProfileScreen';
 import SetupCompleteScreen from '../screens/SetupCompleteScreen';
 import EnableGeoLocationScreen from '../screens/EnableGeoLocationScreen';
 import WelcomeScreen from '../screens/WelcomeScreen';
+import HomeScreen from '../screens/HomeScreen';
+import MatchDetailScreen from '../screens/MatchDetailScreen';
 
 export type RootStackParamList = {
     Splash: undefined;
@@ -27,6 +29,8 @@ export type RootStackParamList = {
     SetupComplete: undefined;
     EnableGeoLocation: undefined;
     Welcome: undefined;
+    Home: undefined;
+    MatchDetail: undefined;
 };
 
 const Stack = createStackNavigator<RootStackParamList>();
@@ -47,6 +51,8 @@ export default function Navigation() {
                 <Stack.Screen name="SetupComplete" component={SetupCompleteScreen} />
                 <Stack.Screen name="EnableGeoLocation" component={EnableGeoLocationScreen} />
                 <Stack.Screen name="Welcome" component={WelcomeScreen} />
+                <Stack.Screen name="Home" component={HomeScreen} />
+                <Stack.Screen name="MatchDetail" component={MatchDetailScreen} />
             </Stack.Navigator>
         </NavigationContainer>
     );

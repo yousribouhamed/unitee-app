@@ -92,49 +92,49 @@ export default function EnableGeoLocationScreen() {
             <View style={[styles.cardWrapper, { paddingTop: insets.top + 170 }]}>
                 <BlurView intensity={85} tint="light" style={styles.blurContainer}>
                     <View style={styles.card}>
-                    {/* Top half: Icon + Title */}
-                    <View style={styles.topHalf}>
-                        <View style={styles.iconTitleGroup}>
-                            {/* Location Icon Circle */}
-                            <View style={styles.iconCircleWrapper}>
-                                <View style={styles.iconCircle}>
-                                    <SvgXml xml={locationMainIconSvg} width={48} height={48} />
+                        {/* Top half: Icon + Title */}
+                        <View style={styles.topHalf}>
+                            <View style={styles.iconTitleGroup}>
+                                {/* Location Icon Circle */}
+                                <View style={styles.iconCircleWrapper}>
+                                    <View style={styles.iconCircle}>
+                                        <SvgXml xml={locationMainIconSvg} width={48} height={48} />
+                                    </View>
                                 </View>
+
+                                {/* Title */}
+                                <Text style={styles.title}>Enable Geo Location</Text>
+                            </View>
+                        </View>
+
+                        {/* Bottom half: Benefits + Buttons */}
+                        <View style={styles.bottomHalf}>
+                            {/* Benefits List */}
+                            <View style={styles.benefitsList}>
+                                <BenefitItem icon={eventsIconSvg} text="Stay notified 24/7 about new events happening near you" />
+                                <BenefitItem icon={friendsIconSvg} text="See when friends are attending similar events or nearby" />
+                                <BenefitItem icon={arrowNavIconSvg} text="Auto check-ins and check-outs without manual ID verification" />
                             </View>
 
-                            {/* Title */}
-                            <Text style={styles.title}>Enable Geo Location</Text>
-                        </View>
-                    </View>
+                            {/* Buttons */}
+                            <View style={styles.buttonGroup}>
+                                <TouchableOpacity
+                                    style={styles.primaryBtn}
+                                    activeOpacity={0.85}
+                                    onPress={handleTurnOn}
+                                >
+                                    <Text style={styles.primaryBtnText}>Turn Geo Location On</Text>
+                                </TouchableOpacity>
 
-                    {/* Bottom half: Benefits + Buttons */}
-                    <View style={styles.bottomHalf}>
-                        {/* Benefits List */}
-                        <View style={styles.benefitsList}>
-                            <BenefitItem icon={eventsIconSvg} text="Stay notified 24/7 about new events happening near you" />
-                            <BenefitItem icon={friendsIconSvg} text="See when friends are attending similar events or nearby" />
-                            <BenefitItem icon={arrowNavIconSvg} text="Auto check-ins and check-outs without manual ID verification" />
+                                <TouchableOpacity
+                                    style={styles.ghostBtn}
+                                    activeOpacity={0.7}
+                                    onPress={handleLater}
+                                >
+                                    <Text style={styles.ghostBtnText}>Maybe Later</Text>
+                                </TouchableOpacity>
+                            </View>
                         </View>
-
-                        {/* Buttons */}
-                        <View style={styles.buttonGroup}>
-                            <TouchableOpacity
-                                style={styles.primaryBtn}
-                                activeOpacity={0.85}
-                                onPress={handleTurnOn}
-                            >
-                                <Text style={styles.primaryBtnText}>Turn Geo Location On</Text>
-                            </TouchableOpacity>
-
-                            <TouchableOpacity
-                                style={styles.ghostBtn}
-                                activeOpacity={0.7}
-                                onPress={handleLater}
-                            >
-                                <Text style={styles.ghostBtnText}>Maybe Later</Text>
-                            </TouchableOpacity>
-                        </View>
-                    </View>
                     </View>
                 </BlurView>
             </View>
@@ -199,13 +199,13 @@ const styles = StyleSheet.create({
         paddingHorizontal: 16,
     },
     blurContainer: {
-        flex: 1,
+        height: 578,
         borderRadius: 12,
         overflow: 'hidden',
         backgroundColor: 'rgba(255, 255, 255, 0.15)',
     },
     card: {
-        flex: 1,
+        height: 578,
         backgroundColor: 'rgba(255, 255, 255, 0.2)',
         borderRadius: 12,
         padding: 16,

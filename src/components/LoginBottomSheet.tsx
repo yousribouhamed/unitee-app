@@ -36,6 +36,10 @@ export default function LoginBottomSheet({
     const [password, setPassword] = useState('');
     const [showPassword, setShowPassword] = useState(false);
     const [isRendered, setIsRendered] = useState(isVisible);
+    const [loginError, setLoginError] = useState('');
+
+    const DEMO_EMAIL = 'test@test.com';
+    const DEMO_PASSWORD = '1234';
 
     useEffect(() => {
         if (isVisible) {
@@ -153,6 +157,9 @@ export default function LoginBottomSheet({
                                 />
                             </TouchableOpacity>
                         </View>
+                        {!!loginError && (
+                            <Text style={styles.errorText}>{loginError}</Text>
+                        )}
                         <TouchableOpacity style={styles.forgotRow}>
                             <Text style={styles.forgotText}>Forget Password?</Text>
                         </TouchableOpacity>
@@ -163,7 +170,20 @@ export default function LoginBottomSheet({
                 <TouchableOpacity
                     style={styles.loginBtn}
                     activeOpacity={0.85}
-                    onPress={onLogin}
+                    onPress={() => {
+                        const normalizedEmail = email.trim().toLowerCase();
+                        if (
+                            normalizedEmail === DEMO_EMAIL &&
+                            password === DEMO_PASSWORD
+                        ) {
+                            setLoginError('');
+                            onLogin();
+                        } else {
+                            setLoginError(
+                                `Use ${DEMO_EMAIL} / ${DEMO_PASSWORD} to sign in.`
+                            );
+                        }
+                    }}
                 >
                     <Text style={styles.loginBtnText}>Login</Text>
                 </TouchableOpacity>
@@ -314,6 +334,13 @@ const styles = StyleSheet.create({
         fontWeight: '600',
         color: '#859BAB',
         lineHeight: 22,
+    },
+    errorText: {
+        marginTop: 6,
+        fontSize: 12,
+        fontWeight: '600',
+        color: '#F43F42',
+        lineHeight: 18,
     },
 
     /* Login Button */

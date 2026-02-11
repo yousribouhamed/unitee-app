@@ -29,7 +29,7 @@ export default function WelcomeScreen() {
     const handleLetsGo = () => {
         navigation.reset({
             index: 0,
-            routes: [{ name: 'Landing' }],
+            routes: [{ name: 'Home' }],
         });
     };
 
@@ -55,17 +55,36 @@ export default function WelcomeScreen() {
                 />
             </View>
 
-            {/* ── Background Layer 3: Bottom Blurred Gradient ── */}
+            {/* ── Background Layer 3: Progressive Blurred Gradient ── */}
             <View style={styles.blurContainer}>
-                <BlurView intensity={65} tint="default" style={styles.blurView}>
-                    <LinearGradient
-                        colors={['rgba(63, 82, 255, 0)', 'rgba(63, 82, 255, 0.3)']}
-                        locations={[0.02, 1.0]}
-                        start={{ x: 0.5, y: 0 }}
-                        end={{ x: 0.5, y: 1 }}
-                        style={StyleSheet.absoluteFill}
-                    />
-                </BlurView>
+                {/* We stack multiple strips of BlurView with increasing intensity to simulate progressive blur */}
+                <View style={[styles.blurStrip, { height: 60 }]}>
+                    <BlurView intensity={10} tint="light" style={StyleSheet.absoluteFill} />
+                </View>
+                <View style={[styles.blurStrip, { height: 60 }]}>
+                    <BlurView intensity={25} tint="light" style={StyleSheet.absoluteFill} />
+                </View>
+                <View style={[styles.blurStrip, { height: 60 }]}>
+                    <BlurView intensity={40} tint="light" style={StyleSheet.absoluteFill} />
+                </View>
+                <View style={[styles.blurStrip, { height: 60 }]}>
+                    <BlurView intensity={55} tint="light" style={StyleSheet.absoluteFill} />
+                </View>
+                <View style={[styles.blurStrip, { height: 60 }]}>
+                    <BlurView intensity={70} tint="light" style={StyleSheet.absoluteFill} />
+                </View>
+                <View style={[styles.blurStrip, { height: 62 }]}>
+                    <BlurView intensity={85} tint="light" style={StyleSheet.absoluteFill} />
+                </View>
+
+                {/* Overall Gradient Overlay for color tinting */}
+                <LinearGradient
+                    colors={['rgba(63, 82, 255, 0)', 'rgba(63, 82, 255, 0.35)']}
+                    locations={[0, 1.0]}
+                    start={{ x: 0.5, y: 0 }}
+                    end={{ x: 0.5, y: 1 }}
+                    style={StyleSheet.absoluteFill}
+                />
             </View>
 
             {/* ── Content: Title + Subtitle + Button ── */}
@@ -127,6 +146,9 @@ const styles = StyleSheet.create({
         bottom: 0,
         height: 362,
         overflow: 'hidden',
+    },
+    blurStrip: {
+        width: '100%',
     },
     blurView: {
         flex: 1,

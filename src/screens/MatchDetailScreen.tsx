@@ -1,0 +1,625 @@
+import React, { useState } from 'react';
+import {
+    View,
+    Text,
+    StyleSheet,
+    Image,
+    TouchableOpacity,
+    ScrollView,
+    Dimensions,
+} from 'react-native';
+import { StatusBar } from 'expo-status-bar';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Ionicons } from '@expo/vector-icons';
+import { SvgXml } from 'react-native-svg';
+import { LinearGradient } from 'expo-linear-gradient';
+import { useNavigation } from '@react-navigation/native';
+
+const { width } = Dimensions.get('window');
+
+/* ── SVG Icons ── */
+const backArrowSvg = `<svg viewBox="0 0 6 10" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M4.75 8.75L0.75 4.75L4.75 0.75" stroke="white" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+
+const calendarSvg = `<svg viewBox="0 0 16 18" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M4.75 0.75V3.95M11.15 0.75V3.95M0.75 7.15H15.15M4.75 10.35H4.76M7.95 10.35H7.96M11.15 10.35H11.16M4.75 13.55H4.76M7.95 13.55H7.96M11.15 13.55H11.16M2.35 2.35H13.55C14.43 2.35 15.15 3.07 15.15 3.95V15.15C15.15 16.03 14.43 16.75 13.55 16.75H2.35C1.47 16.75 0.75 16.03 0.75 15.15V3.95C0.75 3.07 1.47 2.35 2.35 2.35Z" stroke="#3F52FF" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+
+const mapPinSvg = `<svg viewBox="0 0 18 18" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M6.12 10.35H3.15C2.99 10.35 2.82 10.4 2.69 10.5C2.55 10.6 2.45 10.74 2.39 10.9L0.79 15.7C0.75 15.82 0.74 15.94 0.76 16.07C0.78 16.2 0.83 16.31 0.9 16.42C0.97 16.52 1.07 16.6 1.19 16.66C1.3 16.72 1.42 16.75 1.55 16.75H15.95C16.08 16.75 16.2 16.72 16.31 16.66C16.43 16.6 16.52 16.52 16.6 16.42C16.67 16.32 16.72 16.2 16.74 16.07C16.76 15.95 16.75 15.82 16.71 15.7L15.11 10.9C15.06 10.74 14.95 10.6 14.82 10.5C14.68 10.4 14.52 10.35 14.35 10.35H11.38M13.55 5.55C13.55 8.44 10.45 11.49 9.24 12.59C9.1 12.69 8.92 12.75 8.75 12.75C8.57 12.75 8.4 12.69 8.26 12.59C7.05 11.49 3.95 8.44 3.95 5.55C3.95 4.28 4.46 3.06 5.36 2.16C6.26 1.26 7.48 0.75 8.75 0.75C10.02 0.75 11.24 1.26 12.14 2.16C13.04 3.06 13.55 4.28 13.55 5.55ZM10.35 5.55C10.35 6.43 9.63 7.15 8.75 7.15C7.87 7.15 7.15 6.43 7.15 5.55C7.15 4.67 7.87 3.95 8.75 3.95C9.63 3.95 10.35 4.67 10.35 5.55Z" stroke="#3F52FF" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+
+const ticketSvg = `<svg viewBox="0 0 18 17" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M2.75 4.88L11.21 0.83C11.31 0.78 11.41 0.76 11.52 0.75C11.63 0.75 11.73 0.76 11.83 0.8C11.93 0.83 12.02 0.89 12.1 0.96C12.18 1.03 12.24 1.12 12.29 1.22L13.95 4.88M3.95 6.48V4.88M3.95 9.68V10.48M3.95 13.68V15.28M2.35 4.88H15.15C16.03 4.88 16.75 5.59 16.75 6.48V13.68C16.75 14.56 16.03 15.28 15.15 15.28H2.35C1.47 15.28 0.75 14.56 0.75 13.68V6.48C0.75 5.59 1.47 4.88 2.35 4.88Z" stroke="#3F52FF" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+
+const ticketCheckSvg = `<svg viewBox="0 0 15 11" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M5.32 5.32L6.65 6.65L9.32 3.98M0.65 3.32C1.18 3.32 1.69 3.53 2.06 3.9C2.44 4.28 2.65 4.79 2.65 5.32C2.65 5.85 2.44 6.36 2.06 6.73C1.69 7.11 1.18 7.32 0.65 7.32V8.65C0.65 9 0.79 9.34 1.04 9.59C1.29 9.84 1.63 9.98 1.98 9.98H12.65C13 9.98 13.34 9.84 13.59 9.59C13.84 9.34 13.98 9 13.98 8.65V7.32C13.45 7.32 12.94 7.11 12.57 6.73C12.19 6.36 11.98 5.85 11.98 5.32C11.98 4.79 12.19 4.28 12.57 3.9C12.94 3.53 13.45 3.32 13.98 3.32V1.98C13.98 1.63 13.84 1.29 13.59 1.04C13.34 0.79 13 0.65 12.65 0.65H1.98C1.63 0.65 1.29 0.79 1.04 1.04C0.79 1.29 0.65 1.63 0.65 1.98V3.32Z" stroke="white" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+
+const externalLinkSvg = `<svg viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M6 2H3C2.45 2 2 2.45 2 3V13C2 13.55 2.45 14 3 14H13C13.55 14 14 13.55 14 13V10M10 2H14V6M14 2L7 9" stroke="#668091" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+
+const trophySvg = `<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M6.5 5H5C3.9 5 3 5.9 3 7C3 8.1 3.9 9 5 9H6.5M17.5 5H19C20.1 5 21 5.9 21 7C21 8.1 20.1 9 19 9H17.5M6.5 5H17.5M6.5 5C6.5 2 8.5 2 12 2C15.5 2 17.5 2 17.5 5M6.5 5V10C6.5 13 9 15 12 15C15 15 17.5 13 17.5 10V5M12 15V19M8 22H16M8 22V19H16V22M8 22H16" stroke="#22292F" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+
+/* Bottom Nav SVGs (reused from HomeScreen) */
+const homeIconSvg = `<svg viewBox="0 0 18 18" fill="none" xmlns="http://www.w3.org/2000/svg"><path fill-rule="evenodd" clip-rule="evenodd" d="M15 18H11.8C11.634 18 11.5 17.866 11.5 17.7V13.5C11.5 12.119 10.381 11 9 11C7.619 11 6.5 12.119 6.5 13.5V17.7C6.5 17.866 6.366 18 6.2 18H3C1 18 0 17 0 15V8.65C0 6.652 0.523 6.345 1.43 5.585L7.394 0.584C8.323 -0.195 9.678 -0.195 10.607 0.584L16.571 5.585C17.477 6.345 18 6.652 18 8.65V15C18 17 17 18 15 18Z" fill="#DBEAFF"/></svg>`;
+const compassIconSvg = `<svg viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M10 0C4.477 0 0 4.477 0 10C0 15.523 4.477 20 10 20C15.523 20 20 15.523 20 10C20 4.477 15.523 0 10 0ZM14.926 6.381L12.992 11.214C12.676 12.003 12.052 12.63 11.265 12.948L6.386 14.923C5.567 15.255 4.75 14.444 5.074 13.623L7.004 8.725C7.323 7.915 7.966 7.275 8.777 6.96L13.63 5.071C14.447 4.752 15.252 5.565 14.926 6.381ZM11 10C11 10.552 10.552 11 10 11C9.448 11 9 10.552 9 10C9 9.448 9.448 9 10 9C10.552 9 11 9.448 11 10Z" fill="white"/></svg>`;
+const chatIconSvg = `<svg viewBox="0 0 18 18" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M9 0C4.029 0 0 3.582 0 8C0 10.247 1.093 12.269 2.813 13.673C2.505 14.993 1.683 16.157 1.672 16.172C1.5 16.41 1.462 16.718 1.571 16.988C1.68 17.258 1.92 17.447 2.208 17.484C2.258 17.49 3.602 17.635 5.281 16.967C6.441 17.627 7.77 18 9 18C13.971 18 18 14.418 18 10C18 5.582 13.971 0 9 0ZM5.5 10C4.948 10 4.5 9.552 4.5 9C4.5 8.448 4.948 8 5.5 8C6.052 8 6.5 8.448 6.5 9C6.5 9.552 6.052 10 5.5 10ZM9 10C8.448 10 8 9.552 8 9C8 8.448 8.448 8 9 8C9.552 8 10 8.448 10 9C10 9.552 9.552 10 9 10ZM12.5 10C11.948 10 11.5 9.552 11.5 9C11.5 8.448 11.948 8 12.5 8C13.052 8 13.5 8.448 13.5 9C13.5 9.552 13.052 10 12.5 10Z" fill="white"/></svg>`;
+const userIconSvg = `<svg viewBox="0 0 15 19" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M7.5 9C9.985 9 12 6.985 12 4.5C12 2.015 9.985 0 7.5 0C5.015 0 3 2.015 3 4.5C3 6.985 5.015 9 7.5 9ZM7.5 11C4.125 11 0 12.875 0 15.5V17C0 17.55 0.45 18 1 18H14C14.55 18 15 17.55 15 17V15.5C15 12.875 10.875 11 7.5 11Z" fill="white"/></svg>`;
+
+/* ── Tab labels ── */
+const TABS = ['Overview', 'Slido'];
+
+export default function MatchDetailScreen() {
+    const insets = useSafeAreaInsets();
+    const navigation = useNavigation();
+    const [activeTab, setActiveTab] = useState(0);
+
+    return (
+        <View style={styles.container}>
+            <StatusBar style="light" />
+
+            <ScrollView
+                style={{ flex: 1 }}
+                contentContainerStyle={{ paddingBottom: 110 + insets.bottom }}
+                showsVerticalScrollIndicator={false}
+                bounces={false}
+            >
+                {/* ── Hero Section ── */}
+                <View style={styles.heroContainer}>
+                    {/* Placeholder for stadium background */}
+                    <LinearGradient
+                        colors={['#4A6FA5', '#7B9ACC', '#A8C4E0']}
+                        style={styles.heroImage}
+                    >
+                        {/* Stadium placeholder content */}
+                        <View style={styles.heroPlaceholderInner}>
+                            <View style={styles.stadiumField}>
+                                <View style={styles.fieldLine} />
+                                <View style={styles.fieldCircle} />
+                                <View style={styles.fieldLine} />
+                            </View>
+                            {/* VS Overlay in hero */}
+                            <View style={styles.heroVsOverlay}>
+                                <View style={styles.heroTeamBadge}>
+                                    <View style={styles.heroLogoBg}>
+                                        <Ionicons name="shield" size={32} color="#FFD700" />
+                                    </View>
+                                    <Text style={styles.heroTeamLabel}>AL-NASSR</Text>
+                                </View>
+                                <Text style={styles.heroVsText}>VS</Text>
+                                <View style={styles.heroTeamBadge}>
+                                    <View style={[styles.heroLogoBg, { backgroundColor: 'rgba(0,40,239,0.3)' }]}>
+                                        <Ionicons name="shield" size={32} color="#0028EF" />
+                                    </View>
+                                    <Text style={styles.heroTeamLabel}>AL-HILAL</Text>
+                                </View>
+                            </View>
+                        </View>
+                    </LinearGradient>
+
+                    {/* Top gradient overlay */}
+                    <LinearGradient
+                        colors={['rgba(0,0,0,0.7)', 'transparent']}
+                        style={styles.heroTopGradient}
+                    />
+
+                    {/* Header row */}
+                    <View style={[styles.headerOverlay, { paddingTop: insets.top + 10 }]}>
+                        <TouchableOpacity
+                            style={styles.backButton}
+                            onPress={() => navigation.goBack()}
+                            activeOpacity={0.7}
+                        >
+                            <SvgXml xml={backArrowSvg} width={6} height={10} />
+                        </TouchableOpacity>
+                        <Text style={styles.headerTitle} numberOfLines={1}>
+                            Al Nassr vs Al Hilal - Derby Match
+                        </Text>
+                    </View>
+                </View>
+
+                {/* ── Content below hero ── */}
+                <View style={styles.contentContainer}>
+
+                    {/* ── Floating Match Info Card ── */}
+                    <View style={styles.matchCard}>
+                        <View style={styles.teamsRow}>
+                            {/* Al Nassr */}
+                            <View style={styles.teamCol}>
+                                <View style={[styles.teamLogoCircle, { backgroundColor: '#FFF8D6' }]}>
+                                    <Ionicons name="shield" size={28} color="#FFD700" />
+                                </View>
+                                <Text style={styles.teamName}>Al Nassr</Text>
+                            </View>
+
+                            {/* Center: Trophy + VS + Badge */}
+                            <View style={styles.vsCol}>
+                                <SvgXml xml={trophySvg} width={24} height={24} />
+                                <Text style={styles.vsText}>VS</Text>
+                                <View style={styles.chapterBadge}>
+                                    <View style={styles.chapterDot} />
+                                    <Text style={styles.chapterBadgeText}>Riyadh Chapter</Text>
+                                </View>
+                            </View>
+
+                            {/* Al-Hilal */}
+                            <View style={styles.teamCol}>
+                                <View style={[styles.teamLogoCircle, { backgroundColor: '#D6E4FF' }]}>
+                                    <Ionicons name="shield" size={28} color="#0028EF" />
+                                </View>
+                                <Text style={styles.teamName}>Al-Hilal</Text>
+                            </View>
+                        </View>
+
+                        {/* Divider */}
+                        <View style={styles.divider} />
+
+                        {/* Match status */}
+                        <Text style={styles.matchStatusText}>
+                            Match has started until kick-off
+                        </Text>
+                    </View>
+
+                    {/* ── Tab Switcher ── */}
+                    <View style={styles.tabContainer}>
+                        {TABS.map((tab, i) => (
+                            <TouchableOpacity
+                                key={tab}
+                                style={[styles.tab, activeTab === i && styles.tabActive]}
+                                onPress={() => setActiveTab(i)}
+                                activeOpacity={0.7}
+                            >
+                                <Text style={[styles.tabText, activeTab === i && styles.tabTextActive]}>
+                                    {tab}
+                                </Text>
+                            </TouchableOpacity>
+                        ))}
+                    </View>
+
+                    {/* ── Date / Location Card ── */}
+                    <LinearGradient
+                        colors={['#FAF5FF', '#EFF6FF']}
+                        start={{ x: 0, y: 0 }}
+                        end={{ x: 1, y: 0 }}
+                        style={styles.infoCard}
+                    >
+                        {/* Date Row */}
+                        <View style={styles.infoRow}>
+                            <View style={styles.iconBox}>
+                                <SvgXml xml={calendarSvg} width={19} height={19} />
+                            </View>
+                            <View style={styles.infoMeta}>
+                                <Text style={styles.infoTitle}>Thursday, July 17, 2025</Text>
+                                <Text style={styles.infoSub}>7:00 PM (+1 GMT)</Text>
+                            </View>
+                        </View>
+
+                        {/* Location Row */}
+                        <View style={[styles.infoRow, { marginTop: 12 }]}>
+                            <View style={styles.iconBox}>
+                                <SvgXml xml={mapPinSvg} width={19} height={19} />
+                            </View>
+                            <View style={styles.infoMeta}>
+                                <Text style={styles.infoTitle}>Kingdom Arena, Riyadh</Text>
+                                <TouchableOpacity style={styles.mapLinkRow} activeOpacity={0.6}>
+                                    <Text style={styles.mapLinkText}>View on Map</Text>
+                                    <SvgXml xml={externalLinkSvg} width={16} height={16} />
+                                </TouchableOpacity>
+                            </View>
+                        </View>
+                    </LinearGradient>
+
+                    {/* ── Tickets Card ── */}
+                    <LinearGradient
+                        colors={['#FAF5FF', '#EFF6FF']}
+                        start={{ x: 0, y: 0 }}
+                        end={{ x: 1, y: 0 }}
+                        style={styles.infoCard}
+                    >
+                        <View style={styles.ticketRow}>
+                            <View style={styles.iconBox}>
+                                <SvgXml xml={ticketSvg} width={19} height={17} />
+                            </View>
+                            <View style={styles.ticketMeta}>
+                                <Text style={styles.infoTitle}>Tickets available</Text>
+                                <View style={styles.progressBg}>
+                                    <View style={styles.progressFill} />
+                                </View>
+                            </View>
+                            <View style={styles.ticketCountBadge}>
+                                <Text style={styles.ticketCountText}>125/500</Text>
+                            </View>
+                        </View>
+                    </LinearGradient>
+
+                    {/* ── Book Ticket Button ── */}
+                    <TouchableOpacity style={styles.bookButton} activeOpacity={0.8}>
+                        <SvgXml xml={ticketCheckSvg} width={14} height={11} />
+                        <Text style={styles.bookButtonText}>Book Ticket</Text>
+                    </TouchableOpacity>
+                </View>
+            </ScrollView>
+
+            {/* ── Bottom Navigation Bar ── */}
+            <View style={[styles.navBarOuter, { bottom: 31 + (insets.bottom > 0 ? insets.bottom - 20 : 0) }]}>
+                <View style={styles.navBar}>
+                    <TouchableOpacity
+                        style={[styles.navBtn, styles.navBtnActive]}
+                        onPress={() => navigation.goBack()}
+                    >
+                        <SvgXml xml={homeIconSvg} width={18} height={18} />
+                        <Text style={styles.navBtnTextActive}>Home</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity style={styles.navBtn}>
+                        <SvgXml xml={compassIconSvg} width={20} height={20} />
+                        <Text style={styles.navBtnText}>Explore</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity style={styles.navBtn}>
+                        <SvgXml xml={chatIconSvg} width={18} height={18} />
+                        <Text style={styles.navBtnText}>Chat</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity style={styles.navBtn}>
+                        <SvgXml xml={userIconSvg} width={15} height={19} />
+                        <Text style={styles.navBtnText}>Profile</Text>
+                    </TouchableOpacity>
+                </View>
+            </View>
+        </View>
+    );
+}
+
+/* ── Styles ── */
+const styles = StyleSheet.create({
+    container: {
+        flex: 1,
+        backgroundColor: '#FFFFFF',
+    },
+
+    /* ── Hero ── */
+    heroContainer: {
+        height: 348,
+        width: '100%',
+    },
+    heroImage: {
+        width: '100%',
+        height: '100%',
+        borderBottomLeftRadius: 24,
+        borderBottomRightRadius: 24,
+        overflow: 'hidden',
+    },
+    heroPlaceholderInner: {
+        flex: 1,
+        justifyContent: 'flex-end',
+        alignItems: 'center',
+        paddingBottom: 20,
+    },
+    stadiumField: {
+        position: 'absolute',
+        bottom: 60,
+        left: 20,
+        right: 20,
+        height: 80,
+        borderWidth: 1.5,
+        borderColor: 'rgba(255,255,255,0.25)',
+        borderRadius: 4,
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+    },
+    fieldLine: {
+        width: 40,
+        height: '100%',
+        borderRightWidth: 1.5,
+        borderLeftWidth: 0,
+        borderColor: 'rgba(255,255,255,0.25)',
+    },
+    fieldCircle: {
+        width: 40,
+        height: 40,
+        borderRadius: 20,
+        borderWidth: 1.5,
+        borderColor: 'rgba(255,255,255,0.25)',
+    },
+    heroVsOverlay: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 24,
+        marginBottom: 10,
+    },
+    heroTeamBadge: {
+        alignItems: 'center',
+        gap: 6,
+    },
+    heroLogoBg: {
+        width: 56,
+        height: 56,
+        borderRadius: 28,
+        backgroundColor: 'rgba(255,215,0,0.3)',
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    heroTeamLabel: {
+        fontSize: 12,
+        fontWeight: '600',
+        color: '#FFFFFF',
+        letterSpacing: 0.5,
+    },
+    heroVsText: {
+        fontSize: 20,
+        fontWeight: '700',
+        color: '#FFD700',
+    },
+    heroTopGradient: {
+        position: 'absolute',
+        top: 0,
+        left: 0,
+        right: 0,
+        height: 158,
+        borderBottomLeftRadius: 24,
+        borderBottomRightRadius: 24,
+    },
+    headerOverlay: {
+        position: 'absolute',
+        top: 0,
+        left: 0,
+        right: 0,
+        paddingHorizontal: 16,
+    },
+    backButton: {
+        width: 34,
+        height: 34,
+        borderRadius: 9999,
+        backgroundColor: 'rgba(255,255,255,0.2)',
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    headerTitle: {
+        fontSize: 14,
+        fontWeight: '600',
+        color: '#FFFFFF',
+        marginTop: 12,
+        textAlign: 'center',
+        alignSelf: 'center',
+    },
+
+    /* ── Content ── */
+    contentContainer: {
+        marginTop: -33,
+        paddingHorizontal: 16,
+    },
+
+    /* ── Match Info Card ── */
+    matchCard: {
+        backgroundColor: 'rgba(236,239,242,0.3)',
+        borderRadius: 12,
+        borderWidth: 1,
+        borderColor: '#D5DDE2',
+        paddingHorizontal: 16,
+        paddingTop: 10,
+        paddingBottom: 12,
+        marginBottom: 12,
+    },
+    teamsRow: {
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+        paddingVertical: 8,
+    },
+    teamCol: {
+        alignItems: 'center',
+        gap: 4,
+        width: 80,
+    },
+    teamLogoCircle: {
+        width: 44,
+        height: 44,
+        borderRadius: 22,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    teamName: {
+        fontSize: 14,
+        fontWeight: '600',
+        color: '#000000',
+    },
+    vsCol: {
+        alignItems: 'center',
+        gap: 4,
+    },
+    vsText: {
+        fontSize: 14,
+        fontWeight: '600',
+        color: '#000000',
+    },
+    chapterBadge: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 4,
+        backgroundColor: '#3F52FF',
+        borderRadius: 9999,
+        paddingHorizontal: 8,
+        paddingVertical: 4,
+    },
+    chapterDot: {
+        width: 4,
+        height: 4,
+        borderRadius: 2,
+        backgroundColor: '#DBEAFF',
+    },
+    chapterBadgeText: {
+        fontSize: 10,
+        color: '#FFFFFF',
+    },
+    divider: {
+        height: 1,
+        backgroundColor: '#D5DDE2',
+        marginBottom: 12,
+    },
+    matchStatusText: {
+        fontSize: 14,
+        fontWeight: '500',
+        color: '#000000',
+        textAlign: 'center',
+    },
+
+    /* ── Tabs ── */
+    tabContainer: {
+        flexDirection: 'row',
+        backgroundColor: '#ECEFF2',
+        borderRadius: 8,
+        padding: 4,
+        marginBottom: 12,
+    },
+    tab: {
+        flex: 1,
+        height: 36,
+        borderRadius: 8,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    tabActive: {
+        backgroundColor: '#FFFFFF',
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: 1 },
+        shadowOpacity: 0.05,
+        shadowRadius: 2,
+        elevation: 1,
+    },
+    tabText: {
+        fontSize: 16,
+        fontWeight: '500',
+        color: '#516778',
+    },
+    tabTextActive: {
+        color: '#3F52FF',
+    },
+
+    /* ── Info Cards ── */
+    infoCard: {
+        borderRadius: 12,
+        borderWidth: 1,
+        borderColor: '#ECEFF2',
+        padding: 12,
+        marginBottom: 12,
+    },
+    infoRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 8,
+    },
+    iconBox: {
+        width: 40,
+        height: 40,
+        borderRadius: 6.4,
+        backgroundColor: '#BED7FF',
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    infoMeta: {
+        flex: 1,
+        gap: 4,
+    },
+    infoTitle: {
+        fontSize: 14,
+        fontWeight: '600',
+        color: '#000000',
+    },
+    infoSub: {
+        fontSize: 12,
+        fontWeight: '500',
+        color: '#668091',
+    },
+    mapLinkRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 4,
+    },
+    mapLinkText: {
+        fontSize: 12,
+        fontWeight: '500',
+        color: '#668091',
+    },
+
+    /* ── Tickets ── */
+    ticketRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 8,
+    },
+    ticketMeta: {
+        flex: 1,
+        gap: 8,
+    },
+    progressBg: {
+        height: 6,
+        backgroundColor: '#D5DDE2',
+        borderRadius: 999,
+        overflow: 'hidden',
+    },
+    progressFill: {
+        width: '25%',
+        height: '100%',
+        backgroundColor: '#3F52FF',
+        borderRadius: 999,
+    },
+    ticketCountBadge: {
+        backgroundColor: '#3F52FF',
+        borderRadius: 9999,
+        paddingHorizontal: 8,
+        paddingVertical: 3,
+        height: 20,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    ticketCountText: {
+        fontSize: 10,
+        color: '#FFFFFF',
+    },
+
+    /* ── Book Button ── */
+    bookButton: {
+        height: 44,
+        backgroundColor: '#3F52FF',
+        borderRadius: 8,
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 12,
+        marginTop: 36,
+    },
+    bookButtonText: {
+        fontSize: 14,
+        fontWeight: '700',
+        color: '#FFFFFF',
+    },
+
+    /* ── Bottom Nav ── */
+    navBarOuter: {
+        position: 'absolute',
+        left: (width - 374) / 2,
+        width: 374,
+    },
+    navBar: {
+        height: 60,
+        borderRadius: 9999,
+        backgroundColor: 'rgba(0,0,0,0.4)',
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        padding: 8,
+    },
+    navBtn: {
+        width: 83,
+        height: '100%',
+        borderRadius: 50,
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 4,
+    },
+    navBtnActive: {
+        backgroundColor: '#3F52FF',
+    },
+    navBtnText: {
+        fontSize: 12,
+        fontWeight: '600',
+        color: '#FFFFFF',
+    },
+    navBtnTextActive: {
+        fontSize: 10,
+        fontWeight: '600',
+        color: '#DBEAFF',
+    },
+});

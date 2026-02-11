@@ -179,7 +179,7 @@ export default function LandingScreen() {
                 onClose={() => setIsLoginVisible(false)}
                 onLogin={() => {
                     setIsLoginVisible(false);
-                    navigation.navigate('Login');
+                    navigation.navigate('Home');
                 }}
                 onSignUp={() => {
                     // Navigate to Sign Up (Placeholder for now, maybe same as Login for demo)
@@ -338,8 +338,10 @@ const styles = StyleSheet.create({
     primaryButton: {
         backgroundColor: '#4e6aff', // Primary Blue
         width: '100%',
-        height: 56,
-        borderRadius: 16,
+        height: 44,
+        borderRadius: 8,
+        paddingHorizontal: 12,
+        paddingVertical: 12,
         justifyContent: 'center',
         alignItems: 'center',
     },
