@@ -118,6 +118,9 @@ export default function GetStartedScreen() {
                                     setPassword(text);
                                     LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
                                 }}
+                                autoComplete="off"
+                                textContentType="none"
+                                importantForAutofill="no"
                                 secureTextEntry={true}
                                 isPasswordVisible={showPassword}
                                 showPasswordToggle={true}
@@ -152,6 +155,9 @@ export default function GetStartedScreen() {
                             label="Confirm Password"
                             value={confirmPassword}
                             onChangeText={setConfirmPassword}
+                            autoComplete="off"
+                            textContentType="none"
+                            importantForAutofill="no"
                             secureTextEntry={true}
                             isPasswordVisible={showConfirmPassword}
                             showPasswordToggle={true}

@@ -9,6 +9,7 @@ import {
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { LinearGradient } from 'expo-linear-gradient';
+import { BlurView } from 'expo-blur';
 import { useNavigation } from '@react-navigation/native';
 import { StackNavigationProp } from '@react-navigation/stack';
 import { RootStackParamList } from '../navigation';
@@ -87,9 +88,10 @@ export default function EnableGeoLocationScreen() {
                 style={styles.bottomGradient}
             />
 
-            {/* ── Glassmorphic Content Card ── */}
+            {/* ── Glassmorphic Content Card with Blur ── */}
             <View style={[styles.cardWrapper, { paddingTop: insets.top + 170 }]}>
-                <View style={styles.card}>
+                <BlurView intensity={85} tint="light" style={styles.blurContainer}>
+                    <View style={styles.card}>
                     {/* Top half: Icon + Title */}
                     <View style={styles.topHalf}>
                         <View style={styles.iconTitleGroup}>
@@ -133,7 +135,8 @@ export default function EnableGeoLocationScreen() {
                             </TouchableOpacity>
                         </View>
                     </View>
-                </View>
+                    </View>
+                </BlurView>
             </View>
 
             {/* ── Home Indicator ── */}
@@ -195,12 +198,25 @@ const styles = StyleSheet.create({
         flex: 1,
         paddingHorizontal: 16,
     },
+    blurContainer: {
+        flex: 1,
+        borderRadius: 12,
+        overflow: 'hidden',
+        backgroundColor: 'rgba(255, 255, 255, 0.15)',
+    },
     card: {
-        height: 578,
-        backgroundColor: 'rgba(255, 255, 255, 0.23)',
+        flex: 1,
+        backgroundColor: 'rgba(255, 255, 255, 0.2)',
         borderRadius: 12,
         padding: 16,
         justifyContent: 'space-between',
+        borderWidth: 1,
+        borderColor: 'rgba(255, 255, 255, 0.35)',
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: 8 },
+        shadowOpacity: 0.15,
+        shadowRadius: 16,
+        elevation: 5,
     },
 
     /* ── Top: Icon + Title ── */
@@ -220,9 +236,16 @@ const styles = StyleSheet.create({
         width: 96,
         height: 96,
         borderRadius: 9999,
-        backgroundColor: 'rgba(255, 255, 255, 0.4)',
+        backgroundColor: 'rgba(255, 255, 255, 0.35)',
         alignItems: 'center',
         justifyContent: 'center',
+        borderWidth: 1,
+        borderColor: 'rgba(255, 255, 255, 0.5)',
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: 4 },
+        shadowOpacity: 0.1,
+        shadowRadius: 12,
+        elevation: 3,
     },
     // No badge for this screen
     title: {
@@ -249,14 +272,17 @@ const styles = StyleSheet.create({
     benefitIconBox: {
         width: 34,
         height: 34,
-        borderTopLeftRadius: 8,
-        borderTopRightRadius: 8,
-        borderBottomLeftRadius: 8,
-        borderBottomRightRadius: 8, // Using explicit border radii from figma logic if needed, but simple borderRadius: 8 works too usually
         borderRadius: 8,
-        backgroundColor: 'rgba(219, 234, 255, 0.2)',
+        backgroundColor: 'rgba(219, 234, 255, 0.25)',
+        borderWidth: 0.5,
+        borderColor: 'rgba(255, 255, 255, 0.3)',
         alignItems: 'center',
         justifyContent: 'center',
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: 2 },
+        shadowOpacity: 0.08,
+        shadowRadius: 4,
+        elevation: 2,
     },
     benefitText: {
         flex: 1,
@@ -287,6 +313,15 @@ const styles = StyleSheet.create({
         height: 48,
         alignItems: 'center',
         justifyContent: 'center',
+        borderWidth: 1.5,
+        borderColor: 'rgba(255, 255, 255, 0.4)',
+        borderRadius: 8,
+        backgroundColor: 'rgba(255, 255, 255, 0.1)',
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: 2 },
+        shadowOpacity: 0.1,
+        shadowRadius: 8,
+        elevation: 3,
     },
     ghostBtnText: {
         color: '#FFFFFF',

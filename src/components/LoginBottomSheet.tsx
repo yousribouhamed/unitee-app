@@ -137,6 +137,9 @@ export default function LoginBottomSheet({
                                 placeholderTextColor="#859bab"
                                 value={password}
                                 onChangeText={setPassword}
+                                autoComplete="off"
+                                textContentType="none"
+                                importantForAutofill="no"
                                 secureTextEntry={!showPassword}
                             />
                             <TouchableOpacity
