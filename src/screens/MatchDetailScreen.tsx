@@ -30,6 +30,8 @@ const ticketCheckSvg = `<svg viewBox="0 0 15 11" fill="none" xmlns="http://www.w
 
 const externalLinkSvg = `<svg viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M6 2H3C2.45 2 2 2.45 2 3V13C2 13.55 2.45 14 3 14H13C13.55 14 14 13.55 14 13V10M10 2H14V6M14 2L7 9" stroke="#668091" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 
+const tagIconSvg = `<svg viewBox="0 0 10 10" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M3.94 2.48C4.06 2.48 4.15 2.39 4.15 2.28C4.15 2.16 4.06 2.07 3.94 2.07C3.83 2.07 3.73 2.16 3.73 2.28C3.73 2.39 3.83 2.48 3.94 2.48Z" fill="#D8E6FF"/><path d="M0.4 2.48V5.06C0.4 5.28 0.49 5.49 0.64 5.64L3.44 8.44C3.61 8.61 3.84 8.72 4.09 8.73C4.33 8.75 4.58 8.67 4.77 8.52M5.06 0.4C5.28 0.4 5.49 0.49 5.64 0.64L8.44 3.44C8.53 3.53 8.61 3.64 8.66 3.77C8.71 3.89 8.74 4.02 8.74 4.15C8.74 4.28 8.71 4.41 8.66 4.53C8.61 4.66 8.53 4.77 8.44 4.86L6.53 6.77C6.43 6.87 6.32 6.94 6.2 6.99C6.08 7.04 5.95 7.07 5.82 7.07C5.68 7.07 5.55 7.04 5.43 6.99C5.31 6.94 5.2 6.87 5.11 6.77L2.31 3.98C2.15 3.82 2.07 3.61 2.07 3.39V0.82C2.07 0.71 2.11 0.6 2.19 0.52C2.27 0.44 2.37 0.4 2.48 0.4H5.06ZM4.15 2.28C4.15 2.39 4.06 2.48 3.94 2.48C3.83 2.48 3.73 2.39 3.73 2.28C3.73 2.16 3.83 2.07 3.94 2.07C4.06 2.07 4.15 2.16 4.15 2.28Z" stroke="#D8E6FF" stroke-width="0.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+
 const trophySvg = `<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M6.5 5H5C3.9 5 3 5.9 3 7C3 8.1 3.9 9 5 9H6.5M17.5 5H19C20.1 5 21 5.9 21 7C21 8.1 20.1 9 19 9H17.5M6.5 5H17.5M6.5 5C6.5 2 8.5 2 12 2C15.5 2 17.5 2 17.5 5M6.5 5V10C6.5 13 9 15 12 15C15 15 17.5 13 17.5 10V5M12 15V19M8 22H16M8 22V19H16V22M8 22H16" stroke="#22292F" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 
 /* Bottom Nav SVGs (reused from HomeScreen) */
@@ -129,7 +131,7 @@ export default function MatchDetailScreen() {
                                 <SvgXml xml={trophySvg} width={24} height={24} />
                                 <Text style={styles.vsText}>VS</Text>
                                 <View style={styles.chapterBadge}>
-                                    <View style={styles.chapterDot} />
+                                    <SvgXml xml={tagIconSvg} width={10} height={10} />
                                     <Text style={styles.chapterBadgeText}>Riyadh Chapter</Text>
                                 </View>
                             </View>

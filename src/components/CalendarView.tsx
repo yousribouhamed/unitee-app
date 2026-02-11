@@ -20,6 +20,7 @@ interface CalendarEvent {
 export default function CalendarView() {
     const [currentDate, setCurrentDate] = useState(new Date(2025, 6, 1)); // July 2025
     const [selectedDate, setSelectedDate] = useState(4); // 4th is selected
+    const [todayDate] = useState(23); // 23rd is today
     const [markedDates, setMarkedDates] = useState<{
         [key: number]: 'match' | 'general';
     }>({
@@ -127,23 +128,24 @@ export default function CalendarView() {
                 {/* Calendar Grid */}
                 <View style={styles.calendarGrid}>
                     {days.map((day, index) => (
-                        <TouchableOpacity
-                            key={index}
-                            style={getDayStyle(day)}
-                            onPress={() => day !== null && setSelectedDate(day)}
-                            activeOpacity={day !== null ? 0.7 : 1}
-                            disabled={day === null}
-                        >
-                            {day !== null && (
-                                <Text style={getDayTextStyle(day)}>{day}</Text>
-                            )}
-                        </TouchableOpacity>
-                    ))}
-                </View>
+                        <View key={index} style={styles.dayCellWrapper}>
+                            <TouchableOpacity
+                                style={getDayStyle(day)}
+                                onPress={() => day !== null && setSelectedDate(day)}
+                                activeOpacity={day !== null ? 0.7 : 1}
+                                disabled={day === null}
+                            >
+                                {day !== null && (
+                                    <Text style={getDayTextStyle(day)}>{day}</Text>
+                                )}
+                            </TouchableOpacity>
 
-                {/* Active Day Indicator */}
-                <View style={styles.indicatorContainer}>
-                    <View style={styles.activeIndicator} />
+                            {/* Today indicator dot */}
+                            {day === todayDate && (
+                                <View style={styles.todayIndicator} />
+                            )}
+                        </View>
+                    ))}
                 </View>
             </View>
 
@@ -246,10 +248,15 @@ const styles = StyleSheet.create({
         gap: 14.6,
         justifyContent: 'space-between',
     },
-    dayCell: {
+    dayCellWrapper: {
         width: '14%',
-        aspectRatio: 1,
-        borderRadius: 9999,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    dayCell: {
+        width: 44,
+        height: 44,
+        borderRadius: 22,
         justifyContent: 'center',
         alignItems: 'center',
     },
@@ -292,16 +299,13 @@ const styles = StyleSheet.create({
         color: '#DBEAFF',
     },
 
-    /* ── Indicator ── */
-    indicatorContainer: {
+    /* ── Today Indicator ── */
+    todayIndicator: {
         position: 'absolute',
-        left: 190,
-        top: 47,
-    },
-    activeIndicator: {
+        bottom: -8,
         width: 6,
         height: 6,
-        borderRadius: 9999,
+        borderRadius: 3,
         backgroundColor: '#3F52FF',
     },
 
