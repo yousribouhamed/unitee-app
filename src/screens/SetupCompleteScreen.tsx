@@ -14,6 +14,8 @@ import { StackNavigationProp } from '@react-navigation/stack';
 import { RootStackParamList } from '../navigation';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SvgXml } from 'react-native-svg';
+import { useLocalization } from '../localization/LocalizationContext';
+import { useTheme } from '../theme/ThemeContext';
 
 const { width, height } = Dimensions.get('window');
 
@@ -57,6 +59,8 @@ const bgImage = require('../assets/bg-setup-complete.png');
 export default function SetupCompleteScreen() {
     const navigation = useNavigation<NavigationProp>();
     const insets = useSafeAreaInsets();
+    const { t } = useLocalization();
+    const { primaryColor } = useTheme();
 
     const handleAllow = () => {
         // TODO: Request notification permissions
@@ -116,7 +120,7 @@ export default function SetupCompleteScreen() {
                             </View>
 
                             {/* Title */}
-                            <Text style={styles.title}>Enable Notifications</Text>
+                            <Text style={styles.title}>{t('Enable Notifications')}</Text>
                         </View>
                     </View>
 
@@ -124,20 +128,20 @@ export default function SetupCompleteScreen() {
                     <View style={styles.bottomHalf}>
                         {/* Benefits List */}
                         <View style={styles.benefitsList}>
-                            <BenefitItem icon={chatIconSvg} text="Never miss a message - respond instantly" />
-                            <BenefitItem icon={checkinIconSvg} text="Auto check-ins without the hassle of showing IDs" />
-                            <BenefitItem icon={eventsIconSvg} text="Get instant updates about events happening near you" />
-                            <BenefitItem icon={friendsIconSvg} text="Know when friends are attending similar events or nearby" />
+                            <BenefitItem icon={chatIconSvg} text={t('Never miss a message - respond instantly')} />
+                            <BenefitItem icon={checkinIconSvg} text={t('Auto check-ins without the hassle of showing IDs')} />
+                            <BenefitItem icon={eventsIconSvg} text={t('Get instant updates about events happening near you')} />
+                            <BenefitItem icon={friendsIconSvg} text={t('Know when friends are attending similar events or nearby')} />
                         </View>
 
                         {/* Buttons */}
                         <View style={styles.buttonGroup}>
                             <TouchableOpacity
-                                style={styles.primaryBtn}
+                                style={[styles.primaryBtn, { backgroundColor: primaryColor }]}
                                 activeOpacity={0.85}
                                 onPress={handleAllow}
                             >
-                                <Text style={styles.primaryBtnText}>Allow Notifications</Text>
+                                <Text style={styles.primaryBtnText}>{t('Allow Notifications')}</Text>
                             </TouchableOpacity>
 
                             <TouchableOpacity
@@ -145,7 +149,7 @@ export default function SetupCompleteScreen() {
                                 activeOpacity={0.7}
                                 onPress={handleLater}
                             >
-                                <Text style={styles.ghostBtnText}>Maybe Later</Text>
+                                <Text style={styles.ghostBtnText}>{t('Maybe Later')}</Text>
                             </TouchableOpacity>
                         </View>
                     </View>
@@ -162,8 +166,9 @@ export default function SetupCompleteScreen() {
 
 /* ── Benefit Item Component ── */
 function BenefitItem({ icon, text }: { icon: string; text: string }) {
+    const { isRTL } = useLocalization();
     return (
-        <View style={styles.benefitItem}>
+        <View style={[styles.benefitItem, isRTL && styles.rowReverse]}>
             <View style={styles.benefitIconBox}>
                 <SvgXml xml={icon} width={17} height={17} />
             </View>
@@ -254,14 +259,14 @@ const styles = StyleSheet.create({
     badgeText: {
         color: '#FFFFFF',
         fontSize: 14,
-        fontWeight: 'bold',
+        fontFamily: 'InstrumentSans_700Bold',
         lineHeight: 21,
         textAlign: 'center',
         letterSpacing: -0.15,
     },
     title: {
         fontSize: 24,
-        fontWeight: 'bold',
+        fontFamily: 'InstrumentSans_700Bold',
         color: '#FFFFFF',
         textAlign: 'center',
         lineHeight: 42,
@@ -280,6 +285,9 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         gap: 16,
     },
+    rowReverse: {
+        flexDirection: 'row-reverse',
+    },
     benefitIconBox: {
         width: 34,
         height: 34,
@@ -294,7 +302,7 @@ const styles = StyleSheet.create({
     benefitText: {
         flex: 1,
         fontSize: 14,
-        fontWeight: '500',
+        fontFamily: 'InstrumentSans_500Medium',
         color: 'rgba(255, 255, 255, 0.9)',
         lineHeight: 20,
     },
@@ -313,7 +321,7 @@ const styles = StyleSheet.create({
     primaryBtnText: {
         color: '#FFFFFF',
         fontSize: 16,
-        fontWeight: '600',
+        fontFamily: 'InstrumentSans_600SemiBold',
         lineHeight: 20,
     },
     ghostBtn: {
@@ -324,7 +332,7 @@ const styles = StyleSheet.create({
     ghostBtnText: {
         color: '#FFFFFF',
         fontSize: 16,
-        fontWeight: '600',
+        fontFamily: 'InstrumentSans_600SemiBold',
         lineHeight: 20,
     },
 

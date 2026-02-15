@@ -1,0 +1,834 @@
+import React, { useState } from 'react';
+import {
+    View,
+    Text,
+    StyleSheet,
+    TouchableOpacity,
+    Image,
+    ScrollView,
+    TextInput,
+} from 'react-native';
+import { StatusBar } from 'expo-status-bar';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Ionicons } from '@expo/vector-icons';
+import { SvgXml } from 'react-native-svg';
+import { LinearGradient } from 'expo-linear-gradient';
+import { BlurView } from 'expo-blur';
+import { useNavigation } from '@react-navigation/native';
+import { StackNavigationProp } from '@react-navigation/stack';
+import { RootStackParamList } from '../navigation';
+import CalendarView from '../components/CalendarView';
+import FilterBottomSheet from '../components/FilterBottomSheet';
+import { useLocalization } from '../localization/LocalizationContext';
+
+import { useData } from '../services/DataContext';
+/* ── Assets ── */
+const eventCommunityImg = require('../assets/event-community-meetup.png');
+const eventArtImg = require('../assets/event-art-festival.png');
+
+/* ── SVG Icons (inline) ── */
+const tagIconSvg = `<svg viewBox="0 0 10 10" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M3.94 2.48C4.06 2.48 4.15 2.39 4.15 2.28C4.15 2.16 4.06 2.07 3.94 2.07C3.83 2.07 3.73 2.16 3.73 2.28C3.73 2.39 3.83 2.48 3.94 2.48Z" fill="#D8E6FF"/><path d="M0.4 2.48V5.06C0.4 5.28 0.49 5.49 0.64 5.64L3.44 8.44C3.61 8.61 3.84 8.72 4.09 8.73C4.33 8.75 4.58 8.67 4.77 8.52M5.06 0.4C5.28 0.4 5.49 0.49 5.64 0.64L8.44 3.44C8.53 3.53 8.61 3.64 8.66 3.77C8.71 3.89 8.74 4.02 8.74 4.15C8.74 4.28 8.71 4.41 8.66 4.53C8.61 4.66 8.53 4.77 8.44 4.86L6.53 6.77C6.43 6.87 6.32 6.94 6.2 6.99C6.08 7.04 5.95 7.07 5.82 7.07C5.68 7.07 5.55 7.04 5.43 6.99C5.31 6.94 5.2 6.87 5.11 6.77L2.31 3.98C2.15 3.82 2.07 3.61 2.07 3.39V0.82C2.07 0.71 2.11 0.6 2.19 0.52C2.27 0.44 2.37 0.4 2.48 0.4H5.06ZM4.15 2.28C4.15 2.39 4.06 2.48 3.94 2.48C3.83 2.48 3.73 2.39 3.73 2.28C3.73 2.16 3.83 2.07 3.94 2.07C4.06 2.07 4.15 2.16 4.15 2.28Z" stroke="#D8E6FF" stroke-width="0.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+
+/* ── Upcoming Empty State SVGs (from Figma node 1181:3937) ── */
+const emptyStateCircleSvg = `<svg viewBox="0 0 185.09 150.385" fill="none" xmlns="http://www.w3.org/2000/svg">
+<path id="Fill 34" fill-rule="evenodd" clip-rule="evenodd" d="M186.55 25.8972C186.55 27.1916 185.502 28.2406 184.208 28.2406C182.914 28.2406 181.865 27.1916 181.865 25.8972C181.865 24.6027 182.914 23.5538 184.208 23.5538C185.502 23.5538 186.55 24.6027 186.55 25.8972" fill="#EBECEE"/>
+<path id="Stroke 36" fill-rule="evenodd" clip-rule="evenodd" d="M60.6696 135.343C60.6696 136.159 60.0085 136.821 59.1927 136.821C58.3773 136.821 57.7162 136.159 57.7162 135.343C57.7162 134.527 58.3773 133.866 59.1927 133.866C60.0085 133.866 60.6696 134.527 60.6696 135.343Z" stroke="#D2D8DF" stroke-width="2.921" stroke-linecap="round"/>
+<path id="Stroke 38" fill-rule="evenodd" clip-rule="evenodd" d="M59.791 17.8C59.791 18.7765 58.9998 19.5675 58.024 19.5675C57.0482 19.5675 56.257 18.7765 56.257 17.8C56.257 16.8239 57.0482 16.0325 58.024 16.0325C58.9998 16.0325 59.791 16.8239 59.791 17.8Z" stroke="#D2D8DF" stroke-width="2.921" stroke-linecap="round"/>
+<path id="Stroke 40" fill-rule="evenodd" clip-rule="evenodd" d="M104.865 151.702C103.735 152.132 102.472 151.565 102.042 150.436C101.613 149.306 102.179 148.042 103.309 147.612C104.438 147.183 105.701 147.75 106.131 148.879C106.561 150.009 105.994 151.273 104.865 151.702Z" stroke="#D2D8DF" stroke-width="2.921" stroke-linecap="round"/>
+</svg>`;
+
+const emptyStateDocsSvg = `<svg viewBox="0 0 61.6056 77.3742" fill="none" xmlns="http://www.w3.org/2000/svg">
+<path id="Fill 1" fill-rule="evenodd" clip-rule="evenodd" d="M56.0775 72.663H12.8985C9.85936 72.663 7.37166 70.1679 7.37166 67.1186V5.54318C7.37166 2.49381 9.85936 0 12.8985 0H56.0775C59.1179 0 61.6056 2.49381 61.6056 5.54318V67.1186C61.6056 70.1679 59.1179 72.663 56.0775 72.663" fill="#E0E2EE"/>
+<path id="Fill 3" fill-rule="evenodd" clip-rule="evenodd" d="M52.3917 75.2957H9.2127C6.17355 75.2957 3.68585 72.8007 3.68585 69.7513V8.17595C3.68585 5.12657 6.17355 2.63277 9.2127 2.63277H52.3917C55.4321 2.63277 57.9198 5.12657 57.9198 8.17595V69.7513C57.9198 72.8007 55.4321 75.2957 52.3917 75.2957" fill="#E8EBF2"/>
+<path id="Fill 5" fill-rule="evenodd" clip-rule="evenodd" d="M48.8066 77.3742H5.53831C2.49288 77.3742 3.41243e-05 74.8894 3.41243e-05 71.8527V10.5323C3.41243e-05 7.49553 2.49288 5.01205 5.53831 5.01205H48.8066C51.8533 5.01205 54.3461 7.49553 54.3461 10.5323V71.8527C54.3461 74.8894 51.8533 77.3742 48.8066 77.3742" fill="#D8DBEA"/>
+<path id="Fill 8" fill-rule="evenodd" clip-rule="evenodd" d="M48.8066 77.3742H5.53831C2.49288 77.3742 3.41243e-05 74.8894 3.41243e-05 71.8527V10.5323C3.41243e-05 7.49553 2.49288 5.01205 5.53831 5.01205H48.8066C51.8533 5.01205 54.3461 7.49553 54.3461 10.5323V71.8527C54.3461 74.8894 51.8533 77.3742 48.8066 77.3742" fill="#F1F2F7"/>
+<path id="Fill 11" fill-rule="evenodd" clip-rule="evenodd" d="M42.5699 23.6945H10.611C9.69836 23.6945 8.95128 22.9838 8.95128 22.1155C8.95128 21.246 9.69836 20.5353 10.611 20.5353H42.5699C43.4826 20.5353 44.2297 21.246 44.2297 22.1155C44.2297 22.9838 43.4826 23.6945 42.5699 23.6945" fill="#E0E2EE"/>
+<path id="Fill 13" fill-rule="evenodd" clip-rule="evenodd" d="M42.5699 33.1722H10.611C9.69836 33.1722 8.95128 32.4615 8.95128 31.5932C8.95128 30.7237 9.69836 30.013 10.611 30.013H42.5699C43.4826 30.013 44.2297 30.7237 44.2297 31.5932C44.2297 32.4615 43.4826 33.1722 42.5699 33.1722" fill="#E0E2EE"/>
+<path id="Fill 15" fill-rule="evenodd" clip-rule="evenodd" d="M42.5699 42.65H10.611C9.69836 42.65 8.95128 41.9393 8.95128 41.071C8.95128 40.2027 9.69836 39.4908 10.611 39.4908H42.5699C43.4826 39.4908 44.2297 40.2027 44.2297 41.071C44.2297 41.9393 43.4826 42.65 42.5699 42.65" fill="#E0E2EE"/>
+<path id="Fill 17" fill-rule="evenodd" clip-rule="evenodd" d="M42.5699 52.1279H10.611C9.69836 52.1279 8.95128 51.4171 8.95128 50.5488C8.95128 49.6794 9.69836 48.9686 10.611 48.9686H42.5699C43.4826 48.9686 44.2297 49.6794 44.2297 50.5488C44.2297 51.4171 43.4826 52.1279 42.5699 52.1279" fill="#E0E2EE"/>
+<path id="Fill 19" fill-rule="evenodd" clip-rule="evenodd" d="M27.2931 61.6056H10.6181C9.70156 61.6056 8.95128 60.8948 8.95128 60.0265C8.95128 59.1571 9.70156 58.4463 10.6181 58.4463H27.2931C28.2096 58.4463 28.9599 59.1571 28.9599 60.0265C28.9599 60.8948 28.2096 61.6056 27.2931 61.6056" fill="#E0E2EE"/>
+</svg>`;
+
+const emptyStateSearchSvg = `<svg viewBox="0 0 72.663 71.6099" fill="none" xmlns="http://www.w3.org/2000/svg">
+<path id="Fill 21" fill-rule="evenodd" clip-rule="evenodd" d="M35.676 35.1397C29.2855 41.5292 19.3922 42.25 12.2097 37.3169C11.2918 36.6751 10.4181 35.9543 9.60342 35.1397C9.184 34.7217 8.78869 34.2903 8.41617 33.8361C7.67113 32.9291 7.01854 31.9618 6.48388 30.9623C5.54185 29.2742 4.90133 27.4829 4.55159 25.6313C3.4233 19.8247 5.11037 13.5747 9.60342 9.08371C14.1072 4.57938 20.3583 2.90331 26.1659 4.02069C28.0165 4.38109 29.8094 5.0215 31.4978 5.95265C32.4988 6.49928 33.4529 7.15175 34.3614 7.89667C34.8143 8.26779 35.2458 8.66436 35.6639 9.08371C36.48 9.8983 37.2116 10.7705 37.8414 11.6896C42.7767 18.8695 42.0544 28.7624 35.676 35.1397" fill="white" fill-opacity="0.1"/>
+<path id="Fill 23" fill-rule="evenodd" clip-rule="evenodd" d="M33.8878 33.8814C27.2393 40.5311 16.465 40.5299 9.81531 33.8814C3.17429 27.2404 3.17429 16.4648 9.82397 9.81634C16.465 3.17531 27.2393 3.17531 33.8804 9.81634C40.5288 16.4648 40.5288 27.2404 33.8878 33.8814M37.2998 6.4004C28.7659 -2.13347 14.937 -2.13347 6.40318 6.4004C-2.12944 14.933 -2.13687 28.7706 6.39576 37.3044C14.1626 45.0688 26.3362 45.769 34.8985 39.394C35.7348 38.7705 36.5402 38.0715 37.3084 37.3044C38.0755 36.5362 38.7745 35.7308 39.3967 34.8945C45.7718 26.3309 45.0654 14.166 37.2998 6.4004" fill="#E0E2EE"/>
+<defs>
+<linearGradient id="paint0_linear_3262_329064" x1="56.3402" y1="22.6413" x2="23.6945" y2="55.287" gradientUnits="userSpaceOnUse">
+<stop stop-color="#3F52FF"/>
+<stop offset="1" stop-color="#3F52FF"/>
+</linearGradient>
+<linearGradient id="paint1_linear_3262_329064" x1="44.2296" y1="32.6457" x2="33.6988" y2="43.1765" gradientUnits="userSpaceOnUse">
+<stop stop-color="#FF404E"/>
+<stop offset="1" stop-color="#FF62A5"/>
+</linearGradient>
+</defs>
+<path id="Fill 25" fill-rule="evenodd" clip-rule="evenodd" d="M70.8844 69.4729L70.5261 69.8312C68.1559 72.2027 64.2745 72.2027 61.903 69.8312L40.0174 47.9456L48.9988 38.9642L70.8844 60.8498C73.2559 63.2213 73.2559 67.1015 70.8844 69.4729" fill="url(#paint0_linear_3262_329064)"/>
+<path id="Fill 27" fill-rule="evenodd" clip-rule="evenodd" d="M39.8685 34.2253L46.3358 40.6926L41.7444 45.2827L35.2784 38.8154C36.1318 38.1792 36.9523 37.4659 37.7376 36.6832C38.5203 35.9005 39.2335 35.0787 39.8685 34.2253" fill="#E0E2EE"/>
+<path id="Fill 29" fill-rule="evenodd" clip-rule="evenodd" d="M70.5568 60.5807L61.6326 69.5037L60.0259 67.8959L68.949 58.9728L70.5568 60.5807Z" fill="#EF545F"/>
+<path id="Fill 31" fill-rule="evenodd" clip-rule="evenodd" d="M49.4951 39.2732L40.3264 48.442L38.9642 47.0799L48.1328 37.9111L49.4951 39.2732Z" fill="url(#paint1_linear_3262_329064)"/>
+<path id="Fill 33" fill-rule="evenodd" clip-rule="evenodd" d="M29.4864 7.52881L7.00118 30.0129C6.15438 28.4953 5.57861 26.8849 5.26543 25.2203L24.6935 5.79195C26.357 6.11716 27.9687 6.6917 29.4864 7.52881" fill-opacity="0.5" fill="white"/>
+<path id="Fill 35" fill-rule="evenodd" clip-rule="evenodd" d="M36.858 12.8731L12.549 35.8049C11.6785 35.2318 10.8499 34.5868 10.0772 33.8579C9.67944 33.4826 9.30327 33.0978 8.95124 32.6913L33.5563 9.47776C33.9872 9.81106 34.3964 10.1659 34.7929 10.5412C35.5656 11.2702 36.2607 12.0506 36.858 12.8731" fill-opacity="0.5" fill="white"/>
+</svg>`;
+
+/* ── Types ── */
+type EventCardType = 'image' | 'vs';
+
+interface EventData {
+    id: string;
+    type: EventCardType;
+    chapter: string;
+    status: string;
+    statusType: 'upcoming' | 'live' | 'booked';
+    image?: any;
+    day: string;
+    month: string;
+    title: string;
+    time: string;
+    location: string;
+    // VS-specific
+    team1Name?: string;
+    team1Logo?: string;
+    team2Name?: string;
+    team2Logo?: string;
+    vsGradient?: boolean;
+    // Extra info
+    tickets?: string;
+}
+
+/* ── Mock Data ── */
+const EVENTS: EventData[] = [
+    {
+        id: '1',
+        type: 'image',
+        chapter: 'Dubai Chapter',
+        status: 'Upcoming',
+        statusType: 'upcoming',
+        image: eventCommunityImg,
+        day: '28',
+        month: 'Dec',
+        title: 'Community Meetup:\nInnovation Summit 2024',
+        time: '7:00 PM (+1 GMT)',
+        location: 'Dubai Convention Center, Hall 3',
+    },
+    {
+        id: '2',
+        type: 'vs',
+        chapter: 'Riyadh Chapter',
+        status: 'Live',
+        statusType: 'live',
+        day: '25',
+        month: 'Dec',
+        title: 'Al Nassr vs Al Hilal – Derby\nMatch',
+        time: '8:30 PM (+1 GMT)',
+        location: 'Kingdom Arena, Riyadh',
+        team1Name: 'Al Nassr',
+        team1Logo: 'http://localhost:3845/assets/5aa98acf0b79ee9cd5581b2eb8331beb92f24ccf.svg',
+        team2Name: 'Al-Hilal',
+        team2Logo: 'http://localhost:3845/assets/e51d209e666b2b6d6bdf96bcfcce56319e2c748f.svg',
+    },
+    {
+        id: '3',
+        type: 'vs',
+        chapter: 'Riyadh Chapter',
+        status: 'Upcoming',
+        statusType: 'upcoming',
+        day: '24',
+        month: 'Dec',
+        title: 'Al Nassr vs Etihad',
+        time: '8:30 PM (+1 GMT)',
+        location: 'Kingdom Arena, Riyadh',
+        team1Name: 'Team A',
+        team2Name: 'Team B',
+        vsGradient: true,
+    },
+    {
+        id: '4',
+        type: 'image',
+        chapter: 'Abu Dhabi Chapter',
+        status: 'Booked',
+        statusType: 'booked',
+        image: eventArtImg,
+        day: '04',
+        month: 'Dec',
+        title: 'Art & Culter Festival',
+        time: '8:30 PM (+1 GMT)',
+        location: 'Louver Abu Dhabi',
+        tickets: '20/80 Tickets Available',
+    },
+];
+
+export default function HomeScreen() {
+    const insets = useSafeAreaInsets();
+    const { t, isRTL } = useLocalization();
+    const [activeTab, setActiveTab] = useState(0);
+    const [viewMode, setViewMode] = useState<'list' | 'calendar'>('list');
+    const [filterVisible, setFilterVisible] = useState(false);
+    const tabs = [t('Upcoming'), t('Past Events'), t('My Events')];
+
+    return (
+        <View style={styles.container}>
+            <StatusBar style="dark" />
+
+            {/* Scrollable Content */}
+            <ScrollView
+                style={{ flex: 1 }}
+                contentContainerStyle={[
+                    styles.scrollContent,
+                    { paddingTop: insets.top + 16, paddingBottom: 24 },
+                ]}
+                showsVerticalScrollIndicator={false}
+            >
+                {/* ── Header Row ── */}
+                <View style={[styles.headerRow, isRTL && styles.rowReverse]}>
+                    <Text style={styles.greeting}>{t('Hello 👋')}</Text>
+                    <View style={styles.bellCircle}>
+                        <Ionicons name="notifications-outline" size={20} color="#3F52FF" />
+                    </View>
+                </View>
+
+                {/* ── Search Row ── */}
+                <View style={[styles.searchRow, isRTL && styles.rowReverse]}>
+                    <View style={[styles.searchBar, isRTL && styles.rowReverse]}>
+                        <Ionicons name="search" size={20} color="#859BAB" />
+                        <TextInput
+                            style={styles.searchInput}
+                            placeholder={t('Search Events ..')}
+                            placeholderTextColor="#859BAB"
+                        />
+                        <TouchableOpacity onPress={() => setFilterVisible(true)} activeOpacity={0.7}>
+                            <Ionicons name="options-outline" size={16} color="#859BAB" />
+                        </TouchableOpacity>
+                    </View>
+                    <View style={[styles.buttonGroup, isRTL && styles.rowReverse]}>
+                        <TouchableOpacity
+                            style={[
+                                styles.btnGroupLeft,
+                                viewMode === 'list' && styles.btnGroupActive,
+                            ]}
+                            onPress={() => setViewMode('list')}
+                            activeOpacity={0.7}
+                        >
+                            <Ionicons
+                                name="list"
+                                size={24}
+                                color={viewMode === 'list' ? '#3F52FF' : '#22292F'}
+                            />
+                        </TouchableOpacity>
+                        <TouchableOpacity
+                            style={[
+                                styles.btnGroupRight,
+                                viewMode === 'calendar' && styles.btnGroupActive,
+                                viewMode !== 'calendar' && styles.btnGroupInactive,
+                            ]}
+                            onPress={() => setViewMode('calendar')}
+                            activeOpacity={0.7}
+                        >
+                            <Ionicons
+                                name="calendar-outline"
+                                size={24}
+                                color={viewMode === 'calendar' ? '#3F52FF' : '#22292F'}
+                            />
+                        </TouchableOpacity>
+                    </View>
+                </View>
+
+                {/* ── Conditional View: List or Calendar ── */}
+                {viewMode === 'list' ? (
+                    <>
+                        {/* ── Tab Switcher ── */}
+                        <View style={[styles.tabContainer, isRTL && styles.rowReverse]}>
+                            {tabs.map((tab, i) => (
+                                <TouchableOpacity
+                                    key={`${tab}-${i}`}
+                                    style={[styles.tab, activeTab === i && styles.tabActive]}
+                                    onPress={() => setActiveTab(i)}
+                                    activeOpacity={0.7}
+                                >
+                                    <Text style={[styles.tabText, activeTab === i && styles.tabTextActive]}>
+                                        {tab}
+                                    </Text>
+                                </TouchableOpacity>
+                            ))}
+                        </View>
+
+                        {/* ── Upcoming Tab Empty State or Event List ── */}
+                        {activeTab === 0 ? (
+                            <UpcomingEmptyState />
+                        ) : (
+                            <View style={styles.eventList}>
+                                {EVENTS.map((event) => (
+                                    <EventCard key={event.id} event={event} />
+                                ))}
+                            </View>
+                        )}
+                    </>
+                ) : (
+                    <>
+                        {/* ── Calendar View ── */}
+                        <CalendarView />
+                    </>
+                )}
+            </ScrollView>
+
+            {/* ── Filter Bottom Sheet ── */}
+            <FilterBottomSheet visible={filterVisible} onClose={() => setFilterVisible(false)} />
+        </View>
+    );
+}
+
+
+
+/* ── Event Card Component ── */
+function EventCard({ event }: { event: EventData }) {
+    const navigation = useNavigation<StackNavigationProp<RootStackParamList>>();
+    const { t, isRTL } = useLocalization();
+
+    const handlePress = () => {
+        if (event.id === '2') {
+            navigation.navigate('MatchDetail');
+        }
+    };
+
+    return (
+        <TouchableOpacity
+            style={styles.card}
+            activeOpacity={0.9}
+            onPress={handlePress}
+            disabled={event.id !== '2'} // Only enable for the demo match for now
+        >
+            {/* Card Header (Image or VS area) */}
+            {event.type === 'image' ? (
+                <View style={styles.cardImageWrapper}>
+                    <Image source={event.image} style={styles.cardImage} resizeMode="cover" />
+                    <View style={styles.cardBadgeRow}>
+                        <ChapterBadge chapter={t(event.chapter)} />
+                        <StatusBadge status={t(event.status)} statusType={event.statusType} />
+                    </View>
+                </View>
+            ) : (
+                <View style={styles.cardVsWrapper}>
+                    {event.vsGradient ? (
+                        <LinearGradient
+                            colors={['#DBFDE7', '#BED7FF']}
+                            start={{ x: 0, y: 0.5 }}
+                            end={{ x: 1, y: 0.5 }}
+                            style={StyleSheet.absoluteFill}
+                        />
+                    ) : (
+                        <LinearGradient
+                            colors={['#DBFDE7', '#BED7FF']}
+                            start={{ x: 0, y: 0.5 }}
+                            end={{ x: 1, y: 0.5 }}
+                            style={StyleSheet.absoluteFill}
+                        />
+                    )}
+                    <View style={styles.cardBadgeRow}>
+                        <ChapterBadge chapter={t(event.chapter)} />
+                        <StatusBadge status={t(event.status)} statusType={event.statusType} />
+                    </View>
+                    <View style={[styles.vsRow, isRTL && styles.rowReverse]}>
+                        <View style={styles.teamCol}>
+                            {event.team1Logo ? (
+                                <Image source={{ uri: event.team1Logo }} style={styles.teamLogo} />
+                            ) : (
+                                <View style={styles.teamPlaceholder}>
+                                    <Ionicons name="square-outline" size={30} color="#859BAB" />
+                                </View>
+                            )}
+                            <Text style={styles.teamName}>{event.team1Name ? t(event.team1Name) : ''}</Text>
+                        </View>
+                        <Text style={styles.vsText}>VS</Text>
+                        <View style={styles.teamCol}>
+                            {event.team2Logo ? (
+                                <Image source={{ uri: event.team2Logo }} style={styles.teamLogo} />
+                            ) : (
+                                <View style={styles.teamPlaceholder}>
+                                    <Ionicons name="square-outline" size={30} color="#859BAB" />
+                                </View>
+                            )}
+                            <Text style={styles.teamName}>{event.team2Name ? t(event.team2Name) : ''}</Text>
+                        </View>
+                    </View>
+                </View>
+            )}
+
+            {/* Card Body */}
+            <View style={styles.cardBody}>
+                <View style={[styles.cardInfoRow, isRTL && styles.rowReverse]}>
+                    {/* Date Chip */}
+                    <View style={styles.dateChip}>
+                        <Text style={styles.dateDay}>{event.day}</Text>
+                        <Text style={styles.dateMonth}>{t(event.month)}</Text>
+                    </View>
+                    {/* Meta */}
+                    <View style={styles.cardMeta}>
+                        <Text style={styles.cardTitle}>{t(event.title)}</Text>
+                        <View style={[styles.metaRow, isRTL && styles.rowReverse]}>
+                            <Ionicons name="time-outline" size={16} color="#859BAB" />
+                            <Text style={styles.metaText}>{event.time}</Text>
+                        </View>
+                    </View>
+                </View>
+
+                {/* Location */}
+                <View style={[styles.locationRow, isRTL && styles.rowReverse]}>
+                    <Ionicons name="location-outline" size={16} color="#859BAB" />
+                    <Text style={styles.locationText}>{t(event.location)}</Text>
+                </View>
+
+                {/* Tickets (optional) */}
+                {event.tickets && (
+                    <View style={[styles.ticketsRow, isRTL && styles.rowReverse]}>
+                        <Ionicons name="ticket-outline" size={16} color="#859BAB" />
+                        <Text style={styles.locationText}>{t(event.tickets)}</Text>
+                    </View>
+                )}
+            </View>
+        </TouchableOpacity>
+    );
+}
+
+/* ── Badge Components ── */
+function ChapterBadge({ chapter }: { chapter: string }) {
+    const { isRTL } = useLocalization();
+    return (
+        <View style={[styles.chapterBadge, isRTL && styles.rowReverse]}>
+            <SvgXml xml={tagIconSvg} width={10} height={10} />
+            <Text style={styles.chapterText}>{chapter}</Text>
+        </View>
+    );
+}
+
+function StatusBadge({ status, statusType }: { status: string; statusType: string }) {
+    const { isRTL } = useLocalization();
+    return (
+        <BlurView intensity={40} tint="light" style={styles.statusBadgeGlass}>
+            <View style={[styles.statusBadge, isRTL && styles.rowReverse]}>
+                {statusType === 'live' && <View style={styles.liveDot} />}
+                <Text style={[
+                    styles.statusText,
+                    statusType === 'live' && styles.statusTextBold,
+                ]}>{status}</Text>
+            </View>
+        </BlurView>
+    );
+}
+
+/* ── Styles ── */
+const styles = StyleSheet.create({
+    container: {
+        flex: 1,
+        backgroundColor: '#FFFFFF',
+    },
+    scrollContent: {
+        paddingHorizontal: 16,
+        gap: 12,
+    },
+
+    /* ── Header ── */
+    headerRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        marginBottom: 8,
+    },
+    greeting: {
+        fontSize: 24,
+        fontFamily: 'InstrumentSans_600SemiBold',
+        color: '#000000',
+        lineHeight: 26,
+    },
+    bellCircle: {
+        width: 44,
+        height: 44,
+        borderRadius: 9999,
+        backgroundColor: '#DBEAFF',
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+
+    /* ── Search ── */
+    searchRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 12,
+    },
+    rowReverse: {
+        flexDirection: 'row-reverse',
+    },
+    searchBar: {
+        flex: 1,
+        height: 36,
+        backgroundColor: '#F9FAFB',
+        borderWidth: 1,
+        borderColor: '#D5DDE2',
+        borderRadius: 12,
+        flexDirection: 'row',
+        alignItems: 'center',
+        paddingHorizontal: 8,
+        gap: 10,
+    },
+    searchInput: {
+        flex: 1,
+        fontSize: 14,
+        fontFamily: 'InstrumentSans_600SemiBold',
+        color: '#22292F',
+        lineHeight: 22,
+        padding: 0,
+    },
+    buttonGroup: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        paddingRight: 1,
+    },
+    btnGroupLeft: {
+        height: 36,
+        paddingHorizontal: 12,
+        borderWidth: 1,
+        borderColor: '#D5DDE2',
+        borderTopLeftRadius: 8,
+        borderBottomLeftRadius: 8,
+        alignItems: 'center',
+        justifyContent: 'center',
+        marginRight: -1,
+    },
+    btnGroupRight: {
+        height: 36,
+        paddingHorizontal: 12,
+        borderWidth: 1,
+        borderColor: '#D5DDE2',
+        borderTopRightRadius: 8,
+        borderBottomRightRadius: 8,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    btnGroupActive: {
+        backgroundColor: '#FFFFFF',
+        borderColor: '#3F52FF',
+        zIndex: 1,
+    },
+    btnGroupInactive: {
+        backgroundColor: '#ECEFF2',
+    },
+
+    /* ── Tabs ── */
+    tabContainer: {
+        flexDirection: 'row',
+        backgroundColor: '#ECEFF2',
+        borderRadius: 8,
+        padding: 4,
+    },
+    tab: {
+        flex: 1,
+        height: 36,
+        borderRadius: 8,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    tabActive: {
+        backgroundColor: '#FFFFFF',
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: 1 },
+        shadowOpacity: 0.05,
+        shadowRadius: 2,
+        elevation: 1,
+    },
+    tabText: {
+        fontSize: 16,
+        fontFamily: 'InstrumentSans_500Medium',
+        color: '#516778',
+    },
+    tabTextActive: {
+        color: '#3F52FF',
+    },
+
+    /* ── Event Cards ── */
+    eventList: {
+        gap: 12,
+    },
+    upcomingEmptyCard: {
+        backgroundColor: '#FFFFFF',
+        borderWidth: 1,
+        borderColor: '#D5DDE2',
+        borderRadius: 12,
+        paddingHorizontal: 16,
+        paddingVertical: 24,
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 8,
+    },
+    upcomingEmptyTitle: {
+        fontSize: 16,
+        fontFamily: 'InstrumentSans_600SemiBold',
+        color: '#22292F',
+        textAlign: 'center',
+    },
+    upcomingEmptySubtitle: {
+        fontSize: 14,
+        fontFamily: 'InstrumentSans_500Medium',
+        color: '#668091',
+        textAlign: 'center',
+    },
+    card: {
+        backgroundColor: '#ECEFF2',
+        borderRadius: 12,
+        borderWidth: 1,
+        borderColor: '#D5DDE2',
+        overflow: 'hidden',
+    },
+
+    /* Card Image Header */
+    cardImageWrapper: {
+        aspectRatio: 1584 / 672,
+        borderTopLeftRadius: 12,
+        borderTopRightRadius: 12,
+        overflow: 'hidden',
+    },
+    cardImage: {
+        width: '100%',
+        height: '100%',
+    },
+    cardBadgeRow: {
+        position: 'absolute',
+        top: 10,
+        left: 10,
+        right: 10,
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+    },
+
+    /* Card VS Header */
+    cardVsWrapper: {
+        aspectRatio: 1584 / 672,
+        borderTopLeftRadius: 12,
+        borderTopRightRadius: 12,
+        overflow: 'hidden',
+        padding: 10,
+        borderWidth: 1,
+        borderColor: '#D5DDE2',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+    },
+    vsRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        width: 227,
+    },
+    teamCol: {
+        alignItems: 'center',
+        gap: 4,
+    },
+    teamLogo: {
+        width: 52,
+        height: 52,
+    },
+    teamPlaceholder: {
+        width: 52,
+        height: 52,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    teamName: {
+        fontSize: 14,
+        fontFamily: 'InstrumentSans_600SemiBold',
+        color: '#000000',
+    },
+    vsText: {
+        fontSize: 14,
+        fontFamily: 'InstrumentSans_600SemiBold',
+        color: '#000000',
+    },
+
+    /* Card Body */
+    cardBody: {
+        padding: 12,
+        gap: 12,
+    },
+    cardInfoRow: {
+        flexDirection: 'row',
+        gap: 12,
+        alignItems: 'flex-start',
+    },
+    dateChip: {
+        width: 50,
+        height: 50,
+        borderRadius: 8,
+        backgroundColor: '#BED7FF',
+        alignItems: 'center',
+        justifyContent: 'center',
+        padding: 8,
+    },
+    dateDay: {
+        fontSize: 16,
+        fontFamily: 'InstrumentSans_600SemiBold',
+        color: '#000000',
+        textAlign: 'center',
+    },
+    dateMonth: {
+        fontSize: 14,
+        fontFamily: 'InstrumentSans_600SemiBold',
+        color: '#3F52FF',
+        textAlign: 'center',
+    },
+    cardMeta: {
+        flex: 1,
+        gap: 4,
+    },
+    cardTitle: {
+        fontSize: 14,
+        fontFamily: 'InstrumentSans_600SemiBold',
+        color: '#000000',
+    },
+    metaRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 4,
+    },
+    metaText: {
+        fontSize: 14,
+        fontFamily: 'InstrumentSans_500Medium',
+        color: '#859BAB',
+    },
+    locationRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 8,
+    },
+    locationText: {
+        fontSize: 12,
+        fontFamily: 'InstrumentSans_500Medium',
+        color: '#859BAB',
+    },
+    ticketsRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 8,
+    },
+
+    /* ── Badges ── */
+    chapterBadge: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 4,
+        backgroundColor: '#3F52FF',
+        paddingHorizontal: 8,
+        paddingVertical: 4,
+        borderRadius: 9999,
+    },
+    chapterDot: {
+        width: 4,
+        height: 4,
+        borderRadius: 2,
+        backgroundColor: '#DBEAFF',
+    },
+    chapterText: {
+        fontSize: 10,
+        color: '#FFFFFF',
+    },
+    statusBadge: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 8,
+        paddingHorizontal: 8,
+        paddingVertical: 4,
+    },
+    statusBadgeGlass: {
+        borderRadius: 9999,
+        overflow: 'hidden',
+        borderWidth: 1,
+        borderColor: 'rgba(255,255,255,0.45)',
+        backgroundColor: 'rgba(255,255,255,0.14)',
+    },
+    liveDot: {
+        width: 6,
+        height: 6,
+        borderRadius: 3,
+        backgroundColor: '#E22023',
+    },
+    statusText: {
+        fontSize: 12,
+        color: '#22292F',
+    },
+    statusTextBold: {
+        fontFamily: 'InstrumentSans_600SemiBold',
+    },
+
+    /* ── Empty State ── */
+    emptyStateContainer: {
+        flex: 1,
+        alignItems: 'center',
+        justifyContent: 'center',
+        marginTop: 40,
+        paddingHorizontal: 20,
+    },
+    emptyStateIllustration: {
+        width: 185,
+        height: 150,
+        marginBottom: 32,
+        position: 'relative',
+    },
+    emptyStateCircle: {
+        position: 'absolute',
+        top: 0,
+        left: 0,
+    },
+    emptyStateDocs: {
+        position: 'absolute',
+        top: 35.8,
+        left: 46.6,
+    },
+    emptyStateSearch: {
+        position: 'absolute',
+        top: 50, // 35.8 + 14.2 approx
+        left: 72, // 46.6 + 25.2 approx
+    },
+    emptyStateTextContainer: {
+        alignItems: 'center',
+        gap: 8,
+    },
+    emptyStateTitle: {
+        fontSize: 18,
+        fontFamily: 'InstrumentSans_600SemiBold',
+        color: '#000000',
+        textAlign: 'center',
+    },
+    emptyStateDescription: {
+        fontSize: 16,
+        fontFamily: 'InstrumentSans_400Regular',
+        color: '#859BAB',
+        textAlign: 'center',
+        maxWidth: 303,
+        lineHeight: 24,
+    },
+});
+
+function UpcomingEmptyState() {
+    const { t } = useLocalization();
+    return (
+        <View style={styles.emptyStateContainer}>
+            <View style={styles.emptyStateIllustration}>
+                {/* Circle Background */}
+                <View style={styles.emptyStateCircle}>
+                    <SvgXml xml={emptyStateCircleSvg} width={185} height={150} />
+                </View>
+                {/* Documents Layer */}
+                <View style={styles.emptyStateDocs}>
+                    <SvgXml xml={emptyStateDocsSvg} width={62} height={77} />
+                </View>
+                {/* Search Layer */}
+                <View style={styles.emptyStateSearch}>
+                    <SvgXml xml={emptyStateSearchSvg} width={73} height={72} />
+                </View>
+            </View>
+
+            <View style={styles.emptyStateTextContainer}>
+                <Text style={styles.emptyStateTitle}>{t('No upcoming events')}</Text>
+                <Text style={styles.emptyStateDescription}>
+                    {t('There are currently no upcoming events. Stay tuned for updates from your contacts!')}
+                </Text>
+            </View>
+        </View>
+    );
+}

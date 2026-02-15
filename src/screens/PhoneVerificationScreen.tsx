@@ -16,6 +16,7 @@ import { RootStackParamList } from '../navigation';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import Toast from '../components/Toast';
+import { useLocalization } from '../localization/LocalizationContext';
 
 type NavigationProp = StackNavigationProp<RootStackParamList, 'PhoneVerification'>;
 type RoutePropType = RouteProp<RootStackParamList, 'PhoneVerification'>;
@@ -27,6 +28,7 @@ export default function PhoneVerificationScreen() {
     const route = useRoute<RoutePropType>();
     const insets = useSafeAreaInsets();
     const fadeAnim = useRef(new Animated.Value(0)).current;
+    const { t, isRTL } = useLocalization();
 
     // Get phone number from route params, or use default
     const phoneNumber = route.params?.phoneNumber || '+971 50562272193';
@@ -139,7 +141,7 @@ export default function PhoneVerificationScreen() {
             {/* Error Toast */}
             {showErrorToast && (
                 <Toast
-                    message="Wrong OTP, Please try again"
+                    message={t('Wrong OTP, Please try again')}
                     type="error"
                     duration={2000}
                     onDismiss={() => setShowErrorToast(false)}
@@ -154,24 +156,24 @@ export default function PhoneVerificationScreen() {
                     {/* ── Header: Back + Title ── */}
                     <View style={styles.headerContainer}>
                         <TouchableOpacity
-                            style={styles.backBtn}
+                            style={[styles.backBtn, isRTL && styles.backBtnRTL]}
                             onPress={handleBack}
                             activeOpacity={0.7}
                         >
                             <Ionicons name="chevron-back" size={16} color="#000" />
                         </TouchableOpacity>
-                        <Text style={styles.headerTitle}>Verify your phone</Text>
+                        <Text style={styles.headerTitle}>{t('Verify your phone')}</Text>
                     </View>
 
                     {/* ── Phone Info ── */}
                     <View style={styles.phoneInfoContainer}>
-                        <Text style={styles.phoneInfoLabel}>We sent a verification code to</Text>
+                        <Text style={styles.phoneInfoLabel}>{t('We sent a verification code to')}</Text>
                         <Text style={styles.phoneNumber}>{phoneNumber}</Text>
                     </View>
 
                     {/* ── OTP Input ── */}
                     <View style={styles.otpContainer}>
-                        <Text style={styles.otpLabel}>Enter Verification Code</Text>
+                        <Text style={styles.otpLabel}>{t('Enter Verification Code')}</Text>
 
                         <View style={styles.otpInputsRow}>
                             {Array.from({ length: OTP_LENGTH }).map((_, index) => (
@@ -201,10 +203,10 @@ export default function PhoneVerificationScreen() {
                         </View>
 
                         {/* Resend Code Link */}
-                        <View style={styles.resendContainer}>
-                            <Text style={styles.resendText}>Didn't receive the code? </Text>
+                        <View style={[styles.resendContainer, isRTL && styles.rowReverse]}>
+                            <Text style={styles.resendText}>{t("Didn't receive the code? ")}</Text>
                             <TouchableOpacity onPress={handleResendCode}>
-                                <Text style={styles.resendLink}>Resend Code</Text>
+                                <Text style={styles.resendLink}>{t('Resend Code')}</Text>
                             </TouchableOpacity>
                         </View>
                     </View>
@@ -221,7 +223,7 @@ export default function PhoneVerificationScreen() {
                         activeOpacity={0.85}
                         disabled={!isOtpComplete || isLoading}
                     >
-                        <Text style={styles.verifyBtnText}>Verify</Text>
+                        <Text style={styles.verifyBtnText}>{t('Verify')}</Text>
                     </TouchableOpacity>
 
                     {/* Safe Area bottom padding */}
@@ -262,9 +264,14 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         justifyContent: 'center',
     },
+    backBtnRTL: {
+        left: undefined,
+        right: 0,
+        transform: [{ rotate: '180deg' }],
+    },
     headerTitle: {
         fontSize: 18,
-        fontWeight: '600',
+        fontFamily: 'InstrumentSans_600SemiBold',
         color: '#000000',
         letterSpacing: 0,
         lineHeight: 22,
@@ -278,14 +285,14 @@ const styles = StyleSheet.create({
     },
     phoneInfoLabel: {
         fontSize: 14,
-        fontWeight: '600',
+        fontFamily: 'InstrumentSans_600SemiBold',
         color: '#859BAB',
         textAlign: 'center',
         lineHeight: 22,
     },
     phoneNumber: {
         fontSize: 18,
-        fontWeight: '400',
+        fontFamily: 'InstrumentSans_400Regular',
         color: '#000000',
         letterSpacing: -0.4316,
         lineHeight: 28,
@@ -298,7 +305,7 @@ const styles = StyleSheet.create({
     },
     otpLabel: {
         fontSize: 14,
-        fontWeight: '600',
+        fontFamily: 'InstrumentSans_600SemiBold',
         color: '#859BAB',
         textAlign: 'center',
         lineHeight: 22,
@@ -320,7 +327,7 @@ const styles = StyleSheet.create({
         borderColor: '#D5DDE2',
         borderRadius: 12,
         fontSize: 20,
-        fontWeight: '600',
+        fontFamily: 'InstrumentSans_600SemiBold',
         color: '#000000',
         textAlign: 'center',
     },
@@ -346,15 +353,18 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         flexWrap: 'wrap',
     },
+    rowReverse: {
+        flexDirection: 'row-reverse',
+    },
     resendText: {
         fontSize: 14,
-        fontWeight: '600',
+        fontFamily: 'InstrumentSans_600SemiBold',
         color: '#859BAB',
         lineHeight: 22,
     },
     resendLink: {
         fontSize: 14,
-        fontWeight: '600',
+        fontFamily: 'InstrumentSans_600SemiBold',
         color: '#3F52FF',
         lineHeight: 22,
         textDecorationLine: 'underline',
@@ -375,7 +385,7 @@ const styles = StyleSheet.create({
     verifyBtnText: {
         color: '#FFFFFF',
         fontSize: 16,
-        fontWeight: '600',
+        fontFamily: 'InstrumentSans_600SemiBold',
         lineHeight: 20,
     },
     verifyBtnDisabled: {

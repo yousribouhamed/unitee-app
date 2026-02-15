@@ -3,6 +3,7 @@ import {
     View,
     Text,
     Image,
+    ImageBackground,
     StyleSheet,
     Dimensions,
     TouchableOpacity,
@@ -14,6 +15,10 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useNavigation } from '@react-navigation/native';
 import { StackNavigationProp } from '@react-navigation/stack';
 import { RootStackParamList } from '../navigation';
+import { useLocalization } from '../localization/LocalizationContext';
+import GuestListCard from '../components/GuestListCard';
+import { useTheme } from '../theme/ThemeContext';
+import RemoteImage from '../components/RemoteImage';
 
 const { width, height } = Dimensions.get('window');
 
@@ -56,7 +61,7 @@ const slides: SlideData[] = [
     {
         id: 2,
         heroImage: null,
-        heroStyle: 'none',
+        heroStyle: 'logo',
         highlightText: 'Experience',
         restText: 'All-in-One ',
         highlightFirst: false,
@@ -68,10 +73,21 @@ const slides: SlideData[] = [
 
 export default function OnboardingScreen() {
     const navigation = useNavigation<NavigationProp>();
+    const { t, isRTL } = useLocalization();
+    const { primaryColor, getStartedBackgroundUrl, getStartedLogoUrl } = useTheme();
     const [currentSlideIndex, setCurrentSlideIndex] = useState(0);
     const fadeAnim = useRef(new Animated.Value(0)).current;
     const slideAnim = useRef(new Animated.Value(30)).current;
+    
+    // Track image error state
+    const [imageError, setImageError] = useState(false);
 
+    // Reset error state when URL changes
+    useEffect(() => {
+        setImageError(false);
+    }, [getStartedLogoUrl]);
+
+    // Handle initial animation
     const currentSlide = slides[currentSlideIndex];
 
     useEffect(() => {
@@ -125,20 +141,20 @@ export default function OnboardingScreen() {
         if (slide.highlightFirst) {
             // "Connect" highlighted + " with Community"
             return (
-                <View style={styles.titleRow}>
-                    <View style={styles.highlightBg}>
-                        <Text style={styles.highlightText}>{slide.highlightText}</Text>
+                <View style={[styles.titleRow, isRTL && styles.rowReverse]}>
+                    <View style={[styles.highlightBg, { backgroundColor: primaryColor }]}>
+                        <Text style={styles.highlightText}>{t(slide.highlightText)}</Text>
                     </View>
-                    <Text style={styles.titleText}>{slide.restText}</Text>
+                    <Text style={styles.titleText}>{t(slide.restText)}</Text>
                 </View>
             );
         }
         // "Real-Time " + "Engagement" highlighted
         return (
-            <View style={styles.titleRow}>
-                <Text style={styles.titleText}>{slide.restText}</Text>
-                <View style={styles.highlightBg}>
-                    <Text style={styles.highlightText}>{slide.highlightText}</Text>
+            <View style={[styles.titleRow, isRTL && styles.rowReverse]}>
+                <Text style={styles.titleText}>{t(slide.restText)}</Text>
+                <View style={[styles.highlightBg, { backgroundColor: primaryColor }]}>
+                    <Text style={styles.highlightText}>{t(slide.highlightText)}</Text>
                 </View>
             </View>
         );
@@ -148,12 +164,20 @@ export default function OnboardingScreen() {
         <View style={styles.container}>
             <StatusBar style="light" />
 
-            {/* Background — same ocean+logo image for all slides */}
-            <Image
-                source={require('../../assets/onboarding_bg_new.png')}
-                style={styles.backgroundImage}
-                resizeMode="cover"
-            />
+            {/* Background — use portal's Get Started Background or fallback */}
+            {getStartedBackgroundUrl ? (
+                <ImageBackground
+                    source={{ uri: getStartedBackgroundUrl }}
+                    style={styles.backgroundImage}
+                    resizeMode="cover"
+                />
+            ) : (
+                <Image
+                    source={require('../../assets/onboarding_bg_new.png')}
+                    style={styles.backgroundImage}
+                    resizeMode="cover"
+                />
+            )}
 
             {/* Gradient: transparent top → 70% black at ~73% */}
             <LinearGradient
@@ -177,28 +201,35 @@ export default function OnboardingScreen() {
                 ))}
             </View>
 
-            {/* Floating 3D Asset (only for slide 0) */}
-            {currentSlide.heroImage && (
-                <Animated.View
-                    style={[
-                        styles.heroContainer,
-                        {
-                            opacity: fadeAnim,
-                            transform: [{ translateY: slideAnim }],
-                        },
-                    ]}
-                >
-                    <Image
-                        source={currentSlide.heroImage}
-                        style={
-                            currentSlide.heroStyle === 'calendar'
-                                ? styles.calendarAsset
-                                : styles.logoAsset
-                        }
-                        resizeMode="contain"
-                    />
-                </Animated.View>
-            )}
+            {/* Floating Hero (3D calendar / logo / Card Stack) */}
+            <Animated.View
+                style={[
+                    styles.heroContainer,
+                    {
+                        opacity: fadeAnim,
+                        transform: [{ translateY: slideAnim }],
+                    },
+                ]}
+            >
+                {currentSlide.id === 0 ? (
+                    <View style={styles.cardStackContainer}>
+                        {/* Card 1 (Back/Left) */}
+                        <GuestListCard style={[styles.card, styles.cardLeft]} />
+                        {/* Card 2 (Back/Right) */}
+                        <GuestListCard style={[styles.card, styles.cardRight]} />
+                        {/* Card 3 (Front/Center) */}
+                        <GuestListCard style={[styles.card, styles.cardCenter]} />
+                    </View>
+                ) : (
+                    currentSlide.heroImage && (
+                        <Image
+                            source={currentSlide.heroImage}
+                            style={styles.calendarAsset}
+                            resizeMode="contain"
+                        />
+                    )
+                )}
+            </Animated.View>
 
             {/* Bottom Content */}
             <Animated.View
@@ -210,19 +241,40 @@ export default function OnboardingScreen() {
                     },
                 ]}
             >
+                {/* Logo (for Slide 3) - Dynamic from Portal, No Fallback */}
+                {currentSlide.heroStyle === 'logo' && (
+                    <View style={{ marginBottom: 58, minHeight: width * 0.4 }}>
+                        {getStartedLogoUrl && !imageError && (
+                            <RemoteImage
+                                uri={getStartedLogoUrl}
+                                style={styles.logoAsset}
+                                resizeMode="contain"
+                                onError={(e) => {
+                                    console.error('[OnboardingScreen] Logo load error:', e);
+                                    setImageError(true);
+                                }}
+                                onLoad={() => {
+                                    console.log('[OnboardingScreen] Logo loaded successfully');
+                                }}
+                                fallback={null}
+                            />
+                        )}
+                    </View>
+                )}
+
                 {/* Title */}
                 {renderTitle(currentSlide)}
 
                 {/* Subtitle */}
-                <Text style={styles.subtitleText}>{currentSlide.subtitle}</Text>
+                <Text style={styles.subtitleText}>{t(currentSlide.subtitle)}</Text>
 
                 {/* Button */}
                 <TouchableOpacity
-                    style={styles.button}
+                    style={[styles.button, { backgroundColor: primaryColor }]}
                     activeOpacity={0.85}
                     onPress={handleNext}
                 >
-                    <Text style={styles.buttonText}>{currentSlide.buttonText}</Text>
+                    <Text style={styles.buttonText}>{t(currentSlide.buttonText)}</Text>
                 </TouchableOpacity>
             </Animated.View>
         </View>
@@ -267,7 +319,7 @@ const styles = StyleSheet.create({
     /* Floating Hero (3D calendar / logo) */
     heroContainer: {
         position: 'absolute',
-        top: height * 0.47,
+        top: height * 0.38,
         left: 0,
         right: 0,
         alignItems: 'center',
@@ -281,6 +333,7 @@ const styles = StyleSheet.create({
     logoAsset: {
         width: width * 0.55,
         height: width * 0.4,
+        resizeMode: 'contain',
     },
 
     /* Bottom Content — at y≈615/852 ≈ 72% from top */
@@ -300,27 +353,30 @@ const styles = StyleSheet.create({
         flexWrap: 'wrap',
         gap: 6,
     },
+    rowReverse: {
+        flexDirection: 'row-reverse',
+    },
     highlightBg: {
-        backgroundColor: '#3F52FF',
+        backgroundColor: '#4e6aff',
         paddingHorizontal: 6,
         paddingVertical: 2,
         borderRadius: 4,
     },
     highlightText: {
         fontSize: 24,
-        fontWeight: '600',
+        fontFamily: 'InstrumentSans_600SemiBold',
         color: '#FFFFFF',
         lineHeight: 28,
     },
     titleText: {
         fontSize: 24,
-        fontWeight: '600',
+        fontFamily: 'InstrumentSans_600SemiBold',
         color: '#FFFFFF',
         lineHeight: 32,
     },
     subtitleText: {
         fontSize: 16,
-        fontWeight: '400',
+        fontFamily: 'InstrumentSans_400Regular',
         color: '#B0BFC9',
         textAlign: 'center',
         lineHeight: 22,
@@ -330,7 +386,7 @@ const styles = StyleSheet.create({
     button: {
         width: width - 48,
         height: 44,
-        backgroundColor: '#3F52FF',
+        backgroundColor: '#4e6aff',
         borderRadius: 8,
         paddingHorizontal: 12,
         paddingVertical: 12,
@@ -341,6 +397,42 @@ const styles = StyleSheet.create({
     buttonText: {
         color: '#FFFFFF',
         fontSize: 16,
-        fontWeight: '600',
+        fontFamily: 'InstrumentSans_600SemiBold',
+    },
+
+    /* Card Stack Styles */
+    cardStackContainer: {
+        width: width,
+        height: 250, // Adjusted height for onboarding context
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    card: {
+        width: 180, // Slightly smaller than Landing to fit
+        height: 175,
+        borderRadius: 20,
+        position: 'absolute',
+        shadowColor: "#000",
+        shadowOffset: {
+            width: 0,
+            height: 4,
+        },
+        shadowOpacity: 0.30,
+        shadowRadius: 4.65,
+        elevation: 8,
+    },
+    cardLeft: {
+        transform: [{ translateX: -50 }, { rotate: '-10deg' }, { scale: 0.9 }],
+        zIndex: 1,
+        opacity: 0.8,
+    },
+    cardRight: {
+        transform: [{ translateX: 50 }, { rotate: '10deg' }, { scale: 0.9 }],
+        zIndex: 1,
+        opacity: 0.8,
+    },
+    cardCenter: {
+        zIndex: 2,
+        transform: [{ translateY: 10 }, { scale: 1.1 }],
     },
 });

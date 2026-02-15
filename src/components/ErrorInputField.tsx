@@ -99,13 +99,13 @@ const styles = StyleSheet.create({
     },
     label: {
         fontSize: 14,
-        fontWeight: '600',
+        fontFamily: 'InstrumentSans_600SemiBold',
         color: '#000000',
         lineHeight: 22,
     },
     asterisk: {
         fontSize: 14,
-        fontWeight: '600',
+        fontFamily: 'InstrumentSans_600SemiBold',
         color: '#FF3B30',
     },
     inputBox: {
@@ -130,7 +130,7 @@ const styles = StyleSheet.create({
     inputText: {
         flex: 1,
         fontSize: 16,
-        fontWeight: '400',
+        fontFamily: 'InstrumentSans_400Regular',
         color: '#000000',
         height: '100%',
     },
@@ -142,7 +142,7 @@ const styles = StyleSheet.create({
     },
     errorText: {
         fontSize: 12,
-        fontWeight: '600',
+        fontFamily: 'InstrumentSans_600SemiBold',
         color: '#F43F42',
         lineHeight: 18,
     },

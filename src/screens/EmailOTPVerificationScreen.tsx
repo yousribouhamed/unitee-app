@@ -17,6 +17,7 @@ import { RootStackParamList } from '../navigation';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import Toast from '../components/Toast';
+import { useLocalization } from '../localization/LocalizationContext';
 
 type NavigationProp = StackNavigationProp<RootStackParamList, 'EmailOTPVerification'>;
 type RoutePropType = RouteProp<RootStackParamList, 'EmailOTPVerification'>;
@@ -28,6 +29,7 @@ export default function EmailOTPVerificationScreen() {
     const route = useRoute<RoutePropType>();
     const insets = useSafeAreaInsets();
     const fadeAnim = useRef(new Animated.Value(0)).current;
+    const { t, isRTL } = useLocalization();
 
     // Get email from route params
     const email = route.params?.email || 'user@example.com';
@@ -153,18 +155,18 @@ export default function EmailOTPVerificationScreen() {
                 >
                     {/* Back Button */}
                     <TouchableOpacity
-                        style={styles.backBtn}
+                        style={[styles.backBtn, isRTL && styles.backBtnRTL]}
                         onPress={() => navigation.goBack()}
                     >
                         <Ionicons name="chevron-back" size={16} color="#000" />
                     </TouchableOpacity>
 
                     {/* Header */}
-                    <Text style={styles.header}>Verify Your Email</Text>
+                    <Text style={styles.header}>{t('Verify Your Email')}</Text>
 
                     {/* Description */}
                     <Text style={styles.description}>
-                        We sent a 4-digit code to {emailDisplay}
+                        {t('We sent a 4-digit code to')} {emailDisplay}
                     </Text>
 
                     {/* OTP Inputs */}
@@ -199,7 +201,7 @@ export default function EmailOTPVerificationScreen() {
                         {/* Error Message */}
                         {isError && (
                             <Text style={styles.errorText}>
-                                Wrong code, please try again
+                                {t('Wrong code, please try again')}
                             </Text>
                         )}
                     </View>
@@ -215,13 +217,13 @@ export default function EmailOTPVerificationScreen() {
                         activeOpacity={0.85}
                     >
                         <Text style={styles.verifyBtnText}>
-                            {isLoading ? 'Verifying...' : 'Verify'}
+                            {isLoading ? t('Verifying...') : t('Verify')}
                         </Text>
                     </TouchableOpacity>
 
                     {/* Resend OTP */}
-                    <View style={styles.resendContainer}>
-                        <Text style={styles.resendText}>Didn't receive the code?</Text>
+                    <View style={[styles.resendContainer, isRTL && styles.rowReverse]}>
+                        <Text style={styles.resendText}>{t("Didn't receive the code? ")}</Text>
                         <TouchableOpacity
                             onPress={handleResendOTP}
                             disabled={resendTimer > 0}
@@ -233,8 +235,8 @@ export default function EmailOTPVerificationScreen() {
                                 ]}
                             >
                                 {resendTimer > 0
-                                    ? `Resend in ${resendTimer}s`
-                                    : 'Resend Code'}
+                                    ? `${t('Resend in')} ${resendTimer}s`
+                                    : t('Resend Code')}
                             </Text>
                         </TouchableOpacity>
                     </View>
@@ -244,7 +246,7 @@ export default function EmailOTPVerificationScreen() {
             {/* Toast */}
             {showErrorToast && (
                 <Toast
-                    message="Wrong code, please try again"
+                    message={t('Wrong code, please try again')}
                     type="error"
                     duration={1500}
                     onDismiss={() => setShowErrorToast(false)}
@@ -271,16 +273,20 @@ const styles = StyleSheet.create({
         justifyContent: 'center',
         marginBottom: 20,
     },
+    backBtnRTL: {
+        alignSelf: 'flex-end',
+        transform: [{ rotate: '180deg' }],
+    },
     header: {
         fontSize: 24,
-        fontWeight: '700',
+        fontFamily: 'InstrumentSans_700Bold',
         color: '#000000',
         marginBottom: 12,
         lineHeight: 32,
     },
     description: {
         fontSize: 16,
-        fontWeight: '400',
+        fontFamily: 'InstrumentSans_400Regular',
         color: '#668091',
         marginBottom: 32,
         lineHeight: 24,
@@ -304,7 +310,7 @@ const styles = StyleSheet.create({
         borderRadius: 12,
         backgroundColor: '#F9FAFB',
         fontSize: 24,
-        fontWeight: '600',
+        fontFamily: 'InstrumentSans_600SemiBold',
         textAlign: 'center',
         color: '#000000',
     },
@@ -318,7 +324,7 @@ const styles = StyleSheet.create({
     },
     errorText: {
         fontSize: 12,
-        fontWeight: '600',
+        fontFamily: 'InstrumentSans_600SemiBold',
         color: '#F43F42',
         textAlign: 'center',
     },
@@ -336,7 +342,7 @@ const styles = StyleSheet.create({
     verifyBtnText: {
         color: '#FFFFFF',
         fontSize: 16,
-        fontWeight: '600',
+        fontFamily: 'InstrumentSans_600SemiBold',
     },
     resendContainer: {
         flexDirection: 'row',
@@ -344,14 +350,17 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         gap: 8,
     },
+    rowReverse: {
+        flexDirection: 'row-reverse',
+    },
     resendText: {
         fontSize: 14,
-        fontWeight: '400',
+        fontFamily: 'InstrumentSans_400Regular',
         color: '#668091',
     },
     resendLink: {
         fontSize: 14,
-        fontWeight: '600',
+        fontFamily: 'InstrumentSans_600SemiBold',
         color: '#3F52FF',
     },
     resendLinkDisabled: {

@@ -31,10 +31,23 @@ yarn-error.*
 *.pem
 
 # local env files
+.env
 .env*.local
 
-# typescript
-*.tsbuildinfo
+# kilocode
+.kilocode/
+.kilocodemodes
+
+# vscode
+.vscode/
+
+# logs
+*.log
+build_output.log
+simulator_build.log
+
+# sql files
+*.sql
 
 # generated native folders
 /ios

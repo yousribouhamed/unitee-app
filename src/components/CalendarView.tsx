@@ -1,182 +1,260 @@
-import React, { useState } from 'react';
-import {
-    View,
-    Text,
-    StyleSheet,
-    TouchableOpacity,
-    ScrollView,
-    Dimensions,
-} from 'react-native';
+import React, { useEffect, useMemo, useState } from 'react';
+import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { Host, Button } from '@expo/ui/swift-ui';
+import { frame, clipShape } from '@expo/ui/swift-ui/modifiers';
+import { Event, useData } from '../services/DataContext';
+import { useTheme } from '../theme/ThemeContext';
 
-const { width } = Dimensions.get('window');
+type DayMark = 'match' | 'general';
 
-interface CalendarEvent {
-    date: number;
-    hasEvent: boolean;
-    eventType: 'match' | 'general' | 'none';
+const isDateOnly = (value?: string) => Boolean(value && /^\d{4}-\d{2}-\d{2}$/.test(value));
+
+const getDaysInMonth = (date: Date) => new Date(date.getFullYear(), date.getMonth() + 1, 0).getDate();
+const getFirstDayOfMonth = (date: Date) => new Date(date.getFullYear(), date.getMonth(), 1).getDay();
+
+function toLocalDateKey(date: Date) {
+    const y = date.getFullYear();
+    const m = String(date.getMonth() + 1).padStart(2, '0');
+    const d = String(date.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+}
+
+function getEventDateKey(event: Event) {
+    const raw = event.startDate;
+    if (!raw) return null;
+    if (isDateOnly(raw)) return raw;
+
+    const parsed = new Date(raw);
+    if (Number.isNaN(parsed.getTime())) return null;
+    return toLocalDateKey(parsed);
+}
+
+function isMatchEvent(event: Event) {
+    const category = String((event as any).eventType || '').toLowerCase();
+    const title = (event.title || '').toLowerCase();
+    return category.includes('match') || /\bvs\b|match/.test(title);
+}
+
+function formatEventTime(dateValue?: string) {
+    if (!dateValue) return 'Time TBD';
+    if (isDateOnly(dateValue)) return 'All day';
+
+    const date = new Date(dateValue);
+    if (Number.isNaN(date.getTime())) return 'Time TBD';
+    return date.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 }
 
 export default function CalendarView() {
-    const [currentDate, setCurrentDate] = useState(new Date(2025, 6, 1)); // July 2025
-    const [selectedDate, setSelectedDate] = useState(4); // 4th is selected
-    const [todayDate] = useState(23); // 23rd is today
-    const [markedDates, setMarkedDates] = useState<{
-        [key: number]: 'match' | 'general';
-    }>({
-        4: 'match',
-        11: 'match',
-        15: 'match',
-        23: 'match',
-        28: 'general',
-    });
+    const { events, isLoadingEvents, fetchEvents } = useData();
+    const { primaryColor, invertColor } = useTheme();
 
-    const getDaysInMonth = (date: Date) => new Date(date.getFullYear(), date.getMonth() + 1, 0).getDate();
-    const getFirstDayOfMonth = (date: Date) => new Date(date.getFullYear(), date.getMonth(), 1).getDay();
+    const today = useMemo(() => new Date(), []);
+    const [currentDate, setCurrentDate] = useState(
+        new Date(today.getFullYear(), today.getMonth(), 1),
+    );
+    const [selectedDate, setSelectedDate] = useState(today.getDate());
 
+    useEffect(() => {
+        if (events.length === 0) {
+            void fetchEvents();
+        }
+    }, [events.length, fetchEvents]);
+
+    useEffect(() => {
+        setSelectedDate((previous) => Math.min(previous, getDaysInMonth(currentDate)));
+    }, [currentDate]);
+
+    const monthName = currentDate.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
     const daysInMonth = getDaysInMonth(currentDate);
     const firstDay = getFirstDayOfMonth(currentDate);
-    const monthName = currentDate.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
 
-    const days = [];
-    for (let i = 0; i < firstDay; i++) {
+    const days: Array<number | null> = [];
+    for (let i = 0; i < firstDay; i += 1) {
         days.push(null);
     }
-    for (let i = 1; i <= daysInMonth; i++) {
+    for (let i = 1; i <= daysInMonth; i += 1) {
         days.push(i);
     }
 
+    const markedDates = useMemo(() => {
+        const marks: Record<number, DayMark> = {};
+        const year = currentDate.getFullYear();
+        const month = currentDate.getMonth() + 1;
+
+        events.forEach((event) => {
+            const key = getEventDateKey(event);
+            if (!key) return;
+
+            const [keyYear, keyMonth, keyDay] = key.split('-').map(Number);
+            if (keyYear !== year || keyMonth !== month) return;
+
+            const eventDay = keyDay;
+            if (!eventDay || eventDay < 1 || eventDay > daysInMonth) return;
+
+            const mark: DayMark = isMatchEvent(event) ? 'match' : 'general';
+            if (!marks[eventDay] || mark === 'match') {
+                marks[eventDay] = mark;
+            }
+        });
+
+        return marks;
+    }, [currentDate, daysInMonth, events]);
+
+    const selectedDateKey = useMemo(() => {
+        const year = currentDate.getFullYear();
+        const month = String(currentDate.getMonth() + 1).padStart(2, '0');
+        const day = String(selectedDate).padStart(2, '0');
+        return `${year}-${month}-${day}`;
+    }, [currentDate, selectedDate]);
+
+    const selectedDayEvents = useMemo(() => {
+        return events
+            .filter((event) => getEventDateKey(event) === selectedDateKey)
+            .sort((a, b) => {
+                const aTime = new Date(a.startDate || '').getTime();
+                const bTime = new Date(b.startDate || '').getTime();
+                const safeA = Number.isNaN(aTime) ? 0 : aTime;
+                const safeB = Number.isNaN(bTime) ? 0 : bTime;
+                return safeA - safeB;
+            });
+    }, [events, selectedDateKey]);
+
+    const selectedDateLabel = useMemo(() => {
+        const date = new Date(currentDate.getFullYear(), currentDate.getMonth(), selectedDate);
+        return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+    }, [currentDate, selectedDate]);
+
     const handlePreviousMonth = () => {
-        setCurrentDate(new Date(currentDate.getFullYear(), currentDate.getMonth() - 1));
+        setCurrentDate(new Date(currentDate.getFullYear(), currentDate.getMonth() - 1, 1));
     };
 
     const handleNextMonth = () => {
-        setCurrentDate(new Date(currentDate.getFullYear(), currentDate.getMonth() + 1));
+        setCurrentDate(new Date(currentDate.getFullYear(), currentDate.getMonth() + 1, 1));
     };
 
     const getDayStyle = (day: number | null) => {
         if (day === null) return [styles.dayCell, styles.emptyDay];
-        if (day === selectedDate) {
-            if (markedDates[day] === 'match') {
-                return [styles.dayCell, styles.selectedMatchDay];
-            }
-            return [styles.dayCell, styles.selectedDay];
+
+        const mark = markedDates[day];
+        const isSelected = day === selectedDate;
+
+        if (mark === 'general') {
+            return [styles.dayCell, styles.eventDayNoStroke, { backgroundColor: primaryColor }, isSelected && styles.selectedEventDay];
         }
-        if (markedDates[day] === 'match') {
-            return [styles.dayCell, styles.matchDay];
+        if (mark === 'match') {
+            return [styles.dayCell, styles.eventDayNoStroke, { backgroundColor: invertColor }, isSelected && styles.selectedEventDay];
         }
-        if (markedDates[day] === 'general') {
-            return [styles.dayCell, styles.generalEventDay];
+        if (isSelected) {
+            return [styles.dayCell, styles.selectedDay, { borderColor: primaryColor }];
         }
         return [styles.dayCell, styles.regularDay];
     };
 
     const getDayTextStyle = (day: number | null) => {
         if (day === null) return styles.emptyDayText;
-        if (day === selectedDate) {
-            return styles.selectedDayText;
-        }
-        if (markedDates[day] === 'match') {
-            if (day === 7 || day === 8 || day === 9 || day === 26 || day === 29 || day === 30) {
-                return styles.darkDayText;
-            }
-            return styles.regularDayText;
-        }
-        if (markedDates[day] === 'general') {
-            return styles.regularDayText;
-        }
-        return styles.regularDayText;
+        const mark = markedDates[day];
+        if (mark === 'general' || mark === 'match') return styles.eventDayText;
+        return [styles.regularDayText, { color: primaryColor }];
+    };
+
+    const isToday = (day: number | null) => {
+        if (day === null) return false;
+        return (
+            day === today.getDate() &&
+            currentDate.getMonth() === today.getMonth() &&
+            currentDate.getFullYear() === today.getFullYear()
+        );
     };
 
     return (
-        <ScrollView style={styles.container} showsVerticalScrollIndicator={false}>
-            {/* Calendar Card */}
+        <View style={styles.container}>
             <View style={styles.calendarCard}>
-                {/* Month Navigation */}
                 <View style={styles.monthHeader}>
-                    <TouchableOpacity
-                        style={styles.navButton}
-                        onPress={handlePreviousMonth}
-                        activeOpacity={0.7}
-                    >
-                        <Ionicons name="chevron-back" size={16} color="#B0BFC9" />
-                    </TouchableOpacity>
+                    <Host style={styles.swiftNavHost}>
+                        <Button
+                            variant="glass"
+                            systemImage="chevron.left"
+                            modifiers={[frame({ width: 34, height: 34 }), clipShape('circle')]}
+                            onPress={handlePreviousMonth}
+                        />
+                    </Host>
 
                     <Text style={styles.monthText}>{monthName}</Text>
 
-                    <TouchableOpacity
-                        style={styles.navButton}
-                        onPress={handleNextMonth}
-                        activeOpacity={0.7}
-                    >
-                        <Ionicons name="chevron-forward" size={16} color="#B0BFC9" />
-                    </TouchableOpacity>
+                    <Host style={styles.swiftNavHost}>
+                        <Button
+                            variant="glass"
+                            systemImage="chevron.right"
+                            modifiers={[frame({ width: 34, height: 34 }), clipShape('circle')]}
+                            onPress={handleNextMonth}
+                        />
+                    </Host>
                 </View>
 
-                {/* Legend */}
                 <View style={styles.legend}>
                     <View style={styles.legendItem}>
-                        <View style={styles.legendDot} />
+                        <View style={[styles.legendDot, { backgroundColor: invertColor }]} />
                         <Text style={styles.legendText}>Match</Text>
                     </View>
                     <View style={styles.legendItem}>
-                        <View style={[styles.legendDot, styles.legendDotGeneral]} />
+                        <View style={[styles.legendDot, { backgroundColor: primaryColor }]} />
                         <Text style={styles.legendText}>General Event</Text>
                     </View>
                 </View>
 
-                {/* Calendar Grid */}
                 <View style={styles.calendarGrid}>
                     {days.map((day, index) => (
-                        <View key={index} style={styles.dayCellWrapper}>
+                        <View key={`${day ?? 'empty'}-${index}`} style={styles.dayCellWrapper}>
                             <TouchableOpacity
                                 style={getDayStyle(day)}
                                 onPress={() => day !== null && setSelectedDate(day)}
                                 activeOpacity={day !== null ? 0.7 : 1}
                                 disabled={day === null}
                             >
-                                {day !== null && (
-                                    <Text style={getDayTextStyle(day)}>{day}</Text>
-                                )}
+                                {day !== null && <Text style={getDayTextStyle(day)}>{day}</Text>}
                             </TouchableOpacity>
 
-                            {/* Today indicator dot */}
-                            {day === todayDate && (
-                                <View style={styles.todayIndicator} />
-                            )}
+                            {isToday(day) && <View style={[styles.todayIndicator, { backgroundColor: primaryColor }]} />}
                         </View>
                     ))}
                 </View>
             </View>
 
-            {/* Events List */}
             <View style={styles.eventsSection}>
-                <Text style={styles.eventsTitle}>Events on {monthName.split(' ')[0]} {selectedDate}, 2025</Text>
+                <Text style={styles.eventsTitle}>Events on {selectedDateLabel}</Text>
 
-                {/* Sample Event Cards */}
-                <View style={styles.eventCard}>
-                    <View style={styles.dateBox}>
-                        <Text style={styles.dateNumber}>{selectedDate}</Text>
-                        <Text style={styles.dateMonth}>{monthName.split(' ')[0]}</Text>
-                    </View>
-                    <View style={styles.eventDetails}>
-                        <Text style={styles.eventTitle}>Al Nassr vs Al Hilal - Derby Match</Text>
-                        <View style={styles.eventMeta}>
-                            <Ionicons name="time" size={16} color="#859BAB" />
-                            <Text style={styles.eventTime}>8:30 PM (+1 GMT)</Text>
+                {isLoadingEvents && selectedDayEvents.length === 0 ? (
+                    <Text style={styles.emptyEventsText}>Loading events...</Text>
+                ) : selectedDayEvents.length === 0 ? (
+                    <Text style={styles.emptyEventsText}>No events on this day</Text>
+                ) : (
+                    selectedDayEvents.map((event) => (
+                        <View key={event.id} style={styles.eventCard}>
+                            <View style={styles.dateBox}>
+                                <Text style={styles.dateNumber}>{selectedDate}</Text>
+                                <Text style={styles.dateMonth}>{currentDate.toLocaleDateString('en-US', { month: 'short' })}</Text>
+                            </View>
+                            <View style={styles.eventDetails}>
+                                <Text style={styles.eventTitle}>{event.title || 'Untitled event'}</Text>
+                                <View style={styles.eventMeta}>
+                                    <Ionicons name="time" size={16} color="#859BAB" />
+                                    <Text style={styles.eventTime}>{formatEventTime(event.startDate)}</Text>
+                                </View>
+                                <View style={styles.eventMeta}>
+                                    <Ionicons name="location" size={16} color="#859BAB" />
+                                    <Text style={styles.eventLocation}>{event.location || 'Location TBD'}</Text>
+                                </View>
+                                <View style={styles.eventMeta}>
+                                    <Ionicons name="people" size={16} color="#859BAB" />
+                                    <Text style={styles.eventTickets}>{event.attendees || 0} attendees</Text>
+                                </View>
+                            </View>
                         </View>
-                        <View style={styles.eventMeta}>
-                            <Ionicons name="location" size={16} color="#859BAB" />
-                            <Text style={styles.eventLocation}>Kingdom Arena, Riyadh</Text>
-                        </View>
-                        <View style={styles.eventMeta}>
-                            <Ionicons name="ticket" size={16} color="#859BAB" />
-                            <Text style={styles.eventTickets}>15/500 Tickets available</Text>
-                        </View>
-                    </View>
-                </View>
+                    ))
+                )}
             </View>
-        </ScrollView>
+        </View>
     );
 }
 
@@ -186,7 +264,6 @@ const styles = StyleSheet.create({
         backgroundColor: '#FFFFFF',
     },
 
-    /* ── Calendar Card ── */
     calendarCard: {
         backgroundColor: '#ECEFF2',
         borderRadius: 12,
@@ -195,7 +272,6 @@ const styles = StyleSheet.create({
         gap: 16,
     },
 
-    /* ── Month Header ── */
     monthHeader: {
         flexDirection: 'row',
         justifyContent: 'space-between',
@@ -209,13 +285,18 @@ const styles = StyleSheet.create({
         justifyContent: 'center',
         alignItems: 'center',
     },
+    swiftNavHost: {
+        width: 34,
+        height: 34,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
     monthText: {
-        fontSize: 24,
+        fontSize: 20,
         fontWeight: '600',
         color: '#000000',
     },
 
-    /* ── Legend ── */
     legend: {
         flexDirection: 'row',
         gap: 24,
@@ -232,36 +313,35 @@ const styles = StyleSheet.create({
         borderRadius: 9999,
         backgroundColor: '#3F52FF',
     },
-    legendDotGeneral: {
-        backgroundColor: '#131953',
-    },
     legendText: {
         fontSize: 12,
         fontWeight: '600',
         color: '#000000',
     },
 
-    /* ── Calendar Grid ── */
     calendarGrid: {
         flexDirection: 'row',
         flexWrap: 'wrap',
-        gap: 14.6,
-        justifyContent: 'space-between',
+        justifyContent: 'flex-start',
     },
     dayCellWrapper: {
-        width: '14%',
+        width: '12.5%',
         alignItems: 'center',
         justifyContent: 'center',
+        marginBottom: 8,
     },
     dayCell: {
-        width: 44,
-        height: 44,
-        borderRadius: 22,
+        width: 36,
+        height: 36,
+        borderRadius: 12,
+        borderWidth: 1,
+        borderColor: '#E5E7EB',
         justifyContent: 'center',
         alignItems: 'center',
     },
     emptyDay: {
         backgroundColor: 'transparent',
+        borderColor: 'transparent',
     },
     emptyDayText: {
         fontSize: 16,
@@ -269,47 +349,37 @@ const styles = StyleSheet.create({
         color: 'transparent',
     },
     regularDay: {
-        backgroundColor: '#BED7FF',
+        backgroundColor: '#FFFFFF',
     },
     selectedDay: {
-        backgroundColor: '#3F52FF',
+        backgroundColor: '#FFFFFF',
     },
-    selectedMatchDay: {
-        backgroundColor: '#3F52FF',
+    selectedEventDay: {
+        borderColor: '#FFFFFF',
     },
-    matchDay: {
-        backgroundColor: '#131953',
-    },
-    generalEventDay: {
-        backgroundColor: '#BED7FF',
+    eventDayNoStroke: {
+        borderWidth: 0,
     },
     regularDayText: {
         fontSize: 16,
         fontWeight: '500',
-        color: '#6E93FF',
+        color: '#3F52FF',
     },
-    selectedDayText: {
+    eventDayText: {
         fontSize: 16,
         fontWeight: '500',
         color: '#FFFFFF',
     },
-    darkDayText: {
-        fontSize: 16,
-        fontWeight: '500',
-        color: '#DBEAFF',
-    },
 
-    /* ── Today Indicator ── */
     todayIndicator: {
         position: 'absolute',
-        bottom: -8,
+        bottom: -6,
         width: 6,
         height: 6,
         borderRadius: 3,
         backgroundColor: '#3F52FF',
     },
 
-    /* ── Events Section ── */
     eventsSection: {
         paddingHorizontal: 0,
         gap: 12,
@@ -320,8 +390,12 @@ const styles = StyleSheet.create({
         color: '#000000',
         marginBottom: 8,
     },
+    emptyEventsText: {
+        fontSize: 14,
+        fontWeight: '500',
+        color: '#859BAB',
+    },
 
-    /* ── Event Card ── */
     eventCard: {
         flexDirection: 'row',
         gap: 12,
@@ -340,17 +414,19 @@ const styles = StyleSheet.create({
         height: 50,
         justifyContent: 'center',
         alignItems: 'center',
-        gap: 8,
+        gap: 2,
     },
     dateNumber: {
-        fontSize: 16,
-        fontWeight: '600',
-        color: '#000000',
-    },
-    dateMonth: {
         fontSize: 14,
         fontWeight: '600',
+        color: '#000000',
+        lineHeight: 16,
+    },
+    dateMonth: {
+        fontSize: 12,
+        fontWeight: '600',
         color: '#3F52FF',
+        lineHeight: 14,
     },
 
     eventDetails: {

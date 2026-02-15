@@ -9,6 +9,7 @@ import {
     Platform,
     LayoutAnimation,
     UIManager,
+    ImageBackground,
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { useNavigation } from '@react-navigation/native';
@@ -19,6 +20,9 @@ import { Ionicons } from '@expo/vector-icons';
 import PasswordStrengthMeter from '../components/PasswordStrengthMeter';
 import PasswordRequirements from '../components/PasswordRequirements';
 import ErrorInputField from '../components/ErrorInputField';
+import { useLocalization } from '../localization/LocalizationContext';
+import { useTheme } from '../theme/ThemeContext';
+import { useAppConfig } from '../services/AppConfigContext';
 
 // Enable LayoutAnimation on Android
 if (Platform.OS === 'android') {
@@ -32,6 +36,9 @@ type NavigationProp = StackNavigationProp<RootStackParamList, 'GetStarted'>;
 export default function GetStartedScreen() {
     const navigation = useNavigation<NavigationProp>();
     const insets = useSafeAreaInsets();
+    const { t, isRTL } = useLocalization();
+    const { primaryColor } = useTheme();
+    const { config } = useAppConfig();
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
     const [confirmPassword, setConfirmPassword] = useState('');
@@ -53,15 +60,15 @@ export default function GetStartedScreen() {
     const isFormValid = isEmailValid && isPasswordValid && isConfirmPasswordValid;
 
     // Error messages
-    const emailError = touchedEmail && email && !isEmailValid ? 'Please enter a valid email address' : '';
+    const emailError = touchedEmail && email && !isEmailValid ? t('Please enter a valid email address') : '';
     const confirmPasswordError =
         touchedConfirmPassword && confirmPassword && password !== confirmPassword
-            ? 'Passwords must match'
+            ? t('Passwords must match')
             : '';
 
 
-    return (
-        <View style={styles.container}>
+    const containerContent = (
+        <>
             <StatusBar style="dark" />
 
             <KeyboardAvoidingView
@@ -80,12 +87,12 @@ export default function GetStartedScreen() {
                     {/* ── Header: Back + Title ── */}
                     <View style={styles.headerRow}>
                         <TouchableOpacity
-                            style={styles.backBtn}
+                            style={[styles.backBtn, isRTL && styles.backBtnRTL]}
                             onPress={() => navigation.goBack()}
                         >
                             <Ionicons name="chevron-back" size={16} color="#000" />
                         </TouchableOpacity>
-                        <Text style={styles.headerTitle}>Get Started</Text>
+                        <Text style={styles.headerTitle}>{t('Get Started')}</Text>
                     </View>
 
                     {/* ── Stepper (2 steps, step 1 active) ── */}
@@ -98,10 +105,10 @@ export default function GetStartedScreen() {
                     <View style={styles.fieldsContainer}>
                         {/* Email */}
                         <ErrorInputField
-                            label="Email Address"
+                            label={t('Email Address')}
                             value={email}
                             onChangeText={setEmail}
-                            placeholder="you@example.com"
+                            placeholder={t('Email Address')}
                             keyboardType="email-address"
                             autoCapitalize="none"
                             onBlur={() => setTouchedEmail(true)}
@@ -112,7 +119,7 @@ export default function GetStartedScreen() {
                         {/* Password */}
                         <View style={styles.fieldGroup}>
                             <ErrorInputField
-                                label="Password"
+                                label={t('Password')}
                                 value={password}
                                 onChangeText={(text) => {
                                     setPassword(text);
@@ -132,7 +139,7 @@ export default function GetStartedScreen() {
                                 onBlur={() => {
                                     setIsPasswordFocused(false);
                                 }}
-                                placeholder="Create a password"
+                                placeholder={t('Create a password')}
                                 isRequired={true}
                             />
 
@@ -152,7 +159,7 @@ export default function GetStartedScreen() {
 
                         {/* Confirm Password */}
                         <ErrorInputField
-                            label="Confirm Password"
+                            label={t('Confirm Password')}
                             value={confirmPassword}
                             onChangeText={setConfirmPassword}
                             autoComplete="off"
@@ -164,7 +171,7 @@ export default function GetStartedScreen() {
                             onPasswordToggle={() => setShowConfirmPassword(!showConfirmPassword)}
                             onBlur={() => setTouchedConfirmPassword(true)}
                             error={confirmPasswordError}
-                            placeholder="Re-enter your password"
+                            placeholder={t('Re-enter your password')}
                             isRequired={true}
                         />
                     </View>
@@ -174,7 +181,7 @@ export default function GetStartedScreen() {
                 <View style={[styles.bottomButtons, { paddingBottom: insets.bottom + 8 }]}>
                     {/* Next – Primary */}
                     <TouchableOpacity
-                        style={[styles.nextBtn, !isFormValid && styles.disabledBtn]}
+                        style={[styles.nextBtn, { backgroundColor: primaryColor }, !isFormValid && styles.disabledBtn]}
                         activeOpacity={0.85}
                         disabled={!isFormValid}
                         onPress={() =>
@@ -182,20 +189,47 @@ export default function GetStartedScreen() {
                             navigation.navigate('EmailOTPVerification', { email })
                         }
                     >
-                        <Text style={styles.nextBtnText}>Next</Text>
+                        <Text style={styles.nextBtnText}>{t('Next')}</Text>
                     </TouchableOpacity>
 
                     {/* Sign In with Mobile Number – Neutral */}
                     <TouchableOpacity
-                        style={styles.mobileBtn}
+                        style={[styles.mobileBtn, isRTL && styles.rowReverse]}
                         activeOpacity={0.85}
                         onPress={() => navigation.navigate('PhoneSignIn')}
                     >
-                        <Ionicons name="phone-portrait-outline" size={16} color="#fff" style={{ marginRight: 8 }} />
-                        <Text style={styles.mobileBtnText}>Sign In with Mobile Number</Text>
+                        <Ionicons
+                            name="phone-portrait-outline"
+                            size={16}
+                            color="#fff"
+                            style={isRTL ? styles.iconMarginLeft : styles.iconMarginRight}
+                        />
+                        <Text style={styles.mobileBtnText}>{t('Sign In with Mobile Number')}</Text>
                     </TouchableOpacity>
                 </View>
             </KeyboardAvoidingView>
+        </>
+    );
+
+    // Use ImageBackground if background image is available
+    if (config?.getstartedBackgroundImage) {
+        return (
+            <ImageBackground
+                source={{ uri: config.getstartedBackgroundImage }}
+                style={styles.container}
+                resizeMode="cover"
+            >
+                <View style={{ flex: 1, backgroundColor: 'rgba(255, 255, 255, 0.95)' }}>
+                    {containerContent}
+                </View>
+            </ImageBackground>
+        );
+    }
+
+    // Default: just return the container without background
+    return (
+        <View style={styles.container}>
+            {containerContent}
         </View>
     );
 }
@@ -229,9 +263,14 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         justifyContent: 'center',
     },
+    backBtnRTL: {
+        left: undefined,
+        right: 0,
+        transform: [{ rotate: '180deg' }],
+    },
     headerTitle: {
         fontSize: 18,
-        fontWeight: '600',
+        fontFamily: 'InstrumentSans_600SemiBold',
         color: '#000000',
     },
 
@@ -285,7 +324,7 @@ const styles = StyleSheet.create({
     nextBtnText: {
         color: '#FFFFFF',
         fontSize: 16,
-        fontWeight: '600',
+        fontFamily: 'InstrumentSans_600SemiBold',
     },
     disabledBtn: {
         opacity: 0.5,
@@ -300,9 +339,18 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         justifyContent: 'center',
     },
+    rowReverse: {
+        flexDirection: 'row-reverse',
+    },
+    iconMarginRight: {
+        marginRight: 8,
+    },
+    iconMarginLeft: {
+        marginLeft: 8,
+    },
     mobileBtnText: {
         color: '#FFFFFF',
         fontSize: 16,
-        fontWeight: '600',
+        fontFamily: 'InstrumentSans_600SemiBold',
     },
 });

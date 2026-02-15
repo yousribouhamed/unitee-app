@@ -14,6 +14,7 @@ import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import { manipulateAsync, SaveFormat } from 'expo-image-manipulator';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useLocalization } from '../localization/LocalizationContext';
 
 const { width, height } = Dimensions.get('window');
 
@@ -31,6 +32,7 @@ export default function AvatarUploadModal({
     currentImage,
 }: AvatarUploadModalProps) {
     const insets = useSafeAreaInsets();
+    const { t, isRTL } = useLocalization();
     const [loading, setLoading] = useState(false);
     const [selectedImage, setSelectedImage] = useState<string | null>(currentImage || null);
 
@@ -60,7 +62,7 @@ export default function AvatarUploadModal({
     const handleTakePhoto = async () => {
         const hasPermission = await requestCameraPermissions();
         if (!hasPermission) {
-            Alert.alert('Permission Denied', 'Camera permission is required to take a photo');
+            Alert.alert(t('Permission Denied'), t('Camera permission is required to take a photo'));
             return;
         }
 
@@ -77,7 +79,7 @@ export default function AvatarUploadModal({
                 setSelectedImage(compressedUri);
             }
         } catch (error) {
-            Alert.alert('Error', 'Failed to take photo. Please try again.');
+            Alert.alert(t('Error'), t('Failed to take photo. Please try again.'));
             console.error('Camera error:', error);
         } finally {
             setLoading(false);
@@ -87,7 +89,7 @@ export default function AvatarUploadModal({
     const handleChooseFromLibrary = async () => {
         const hasPermission = await requestLibraryPermissions();
         if (!hasPermission) {
-            Alert.alert('Permission Denied', 'Photo library permission is required to select a photo');
+            Alert.alert(t('Permission Denied'), t('Photo library permission is required to select a photo'));
             return;
         }
 
@@ -105,7 +107,7 @@ export default function AvatarUploadModal({
                 setSelectedImage(compressedUri);
             }
         } catch (error) {
-            Alert.alert('Error', 'Failed to select photo. Please try again.');
+            Alert.alert(t('Error'), t('Failed to select photo. Please try again.'));
             console.error('Library error:', error);
         } finally {
             setLoading(false);
@@ -121,7 +123,7 @@ export default function AvatarUploadModal({
             onImageSelected(selectedImage);
             onClose();
         } else {
-            Alert.alert('No Image', 'Please select or take a photo');
+            Alert.alert(t('No Image'), t('Please select or take a photo'));
         }
     };
 
@@ -134,14 +136,14 @@ export default function AvatarUploadModal({
         >
             <View style={[styles.container, { paddingTop: insets.top }]}>
                 {/* Header */}
-                <View style={styles.header}>
+                <View style={[styles.header, isRTL && styles.rowReverse]}>
                     <TouchableOpacity
                         style={styles.closeBtn}
                         onPress={onClose}
                     >
                         <Ionicons name="close" size={24} color="#000" />
                     </TouchableOpacity>
-                    <Text style={styles.headerTitle}>Upload Avatar</Text>
+                    <Text style={styles.headerTitle}>{t('Upload Avatar')}</Text>
                     <View style={styles.closeBtn} />
                 </View>
 
@@ -157,7 +159,7 @@ export default function AvatarUploadModal({
                         ) : (
                             <View style={styles.placeholderImage}>
                                 <Ionicons name="image" size={60} color="#CBD5E1" />
-                                <Text style={styles.placeholderText}>No image selected</Text>
+                                <Text style={styles.placeholderText}>{t('No image selected')}</Text>
                             </View>
                         )}
                     </View>
@@ -166,7 +168,7 @@ export default function AvatarUploadModal({
                     <View style={styles.optionsContainer}>
                         {/* Take Photo Button */}
                         <TouchableOpacity
-                            style={styles.optionButton}
+                            style={[styles.optionButton, isRTL && styles.rowReverse]}
                             onPress={handleTakePhoto}
                             disabled={loading}
                         >
@@ -174,9 +176,9 @@ export default function AvatarUploadModal({
                                 <Ionicons name="camera" size={32} color="#3F52FF" />
                             </View>
                             <View style={styles.optionTextContainer}>
-                                <Text style={styles.optionTitle}>Take a Photo</Text>
+                                <Text style={styles.optionTitle}>{t('Take a Photo')}</Text>
                                 <Text style={styles.optionDescription}>
-                                    Use your camera to take a new photo
+                                    {t('Use your camera to take a new photo')}
                                 </Text>
                             </View>
                             <Ionicons name="chevron-forward" size={24} color="#CBD5E1" />
@@ -184,7 +186,7 @@ export default function AvatarUploadModal({
 
                         {/* Choose from Library Button */}
                         <TouchableOpacity
-                            style={styles.optionButton}
+                            style={[styles.optionButton, isRTL && styles.rowReverse]}
                             onPress={handleChooseFromLibrary}
                             disabled={loading}
                         >
@@ -192,9 +194,9 @@ export default function AvatarUploadModal({
                                 <Ionicons name="images" size={32} color="#3F52FF" />
                             </View>
                             <View style={styles.optionTextContainer}>
-                                <Text style={styles.optionTitle}>Choose from Library</Text>
+                                <Text style={styles.optionTitle}>{t('Choose from Library')}</Text>
                                 <Text style={styles.optionDescription}>
-                                    Select a photo from your device
+                                    {t('Select a photo from your device')}
                                 </Text>
                             </View>
                             <Ionicons name="chevron-forward" size={24} color="#CBD5E1" />
@@ -203,7 +205,7 @@ export default function AvatarUploadModal({
                         {/* Remove Photo Button (only show if image is selected) */}
                         {selectedImage && (
                             <TouchableOpacity
-                                style={[styles.optionButton, styles.removeButton]}
+                                style={[styles.optionButton, styles.removeButton, isRTL && styles.rowReverse]}
                                 onPress={handleRemovePhoto}
                                 disabled={loading}
                             >
@@ -212,10 +214,10 @@ export default function AvatarUploadModal({
                                 </View>
                                 <View style={styles.optionTextContainer}>
                                     <Text style={[styles.optionTitle, styles.removeText]}>
-                                        Remove Photo
+                                        {t('Remove Photo')}
                                     </Text>
                                     <Text style={styles.optionDescription}>
-                                        Delete the current selection
+                                        {t('Delete the current selection')}
                                     </Text>
                                 </View>
                                 <Ionicons name="chevron-forward" size={24} color="#CBD5E1" />
@@ -227,19 +229,19 @@ export default function AvatarUploadModal({
                     {loading && (
                         <View style={styles.loadingOverlay}>
                             <ActivityIndicator size="large" color="#3F52FF" />
-                            <Text style={styles.loadingText}>Processing image...</Text>
+                            <Text style={styles.loadingText}>{t('Processing image...')}</Text>
                         </View>
                     )}
                 </View>
 
                 {/* Footer Buttons */}
-                <View style={[styles.footer, { paddingBottom: insets.bottom + 20 }]}>
+                <View style={[styles.footer, isRTL && styles.rowReverse, { paddingBottom: insets.bottom + 20 }]}>
                     <TouchableOpacity
                         style={styles.cancelButton}
                         onPress={onClose}
                         disabled={loading}
                     >
-                        <Text style={styles.cancelButtonText}>Cancel</Text>
+                        <Text style={styles.cancelButtonText}>{t('Cancel')}</Text>
                     </TouchableOpacity>
                     <TouchableOpacity
                         style={[
@@ -250,7 +252,7 @@ export default function AvatarUploadModal({
                         disabled={!selectedImage || loading}
                     >
                         <Text style={styles.confirmButtonText}>
-                            {loading ? 'Processing...' : 'Confirm'}
+                            {loading ? t('Processing...') : t('Confirm')}
                         </Text>
                     </TouchableOpacity>
                 </View>
@@ -275,6 +277,9 @@ const styles = StyleSheet.create({
         borderBottomWidth: 1,
         borderBottomColor: '#E2E8F0',
     },
+    rowReverse: {
+        flexDirection: 'row-reverse',
+    },
     closeBtn: {
         width: 44,
         height: 44,
@@ -283,7 +288,7 @@ const styles = StyleSheet.create({
     },
     headerTitle: {
         fontSize: 18,
-        fontWeight: '600',
+        fontFamily: 'InstrumentSans_600SemiBold',
         color: '#000000',
     },
 
@@ -353,7 +358,7 @@ const styles = StyleSheet.create({
     },
     optionTitle: {
         fontSize: 16,
-        fontWeight: '600',
+        fontFamily: 'InstrumentSans_600SemiBold',
         color: '#000000',
         marginBottom: 2,
     },
@@ -403,7 +408,7 @@ const styles = StyleSheet.create({
     },
     cancelButtonText: {
         fontSize: 16,
-        fontWeight: '600',
+        fontFamily: 'InstrumentSans_600SemiBold',
         color: '#3F52FF',
     },
     confirmButton: {
@@ -421,7 +426,7 @@ const styles = StyleSheet.create({
     },
     confirmButtonText: {
         fontSize: 16,
-        fontWeight: '600',
+        fontFamily: 'InstrumentSans_600SemiBold',
         color: '#FFFFFF',
     },
 });

@@ -9,7 +9,6 @@ import {
     Platform,
     TextInput,
     Modal,
-    FlatList,
     Image,
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
@@ -18,9 +17,17 @@ import { StackNavigationProp } from '@react-navigation/stack';
 import { RootStackParamList } from '../navigation';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
+import {
+    Host,
+    ContextMenu,
+    Button as SwiftUIButton,
+    DateTimePicker as SwiftUIDateTimePicker,
+} from '@expo/ui/swift-ui';
+import Constants from 'expo-constants';
 import ErrorInputField from '../components/ErrorInputField';
-import DateTimePicker from '@react-native-community/datetimepicker';
+import CommunityDateTimePicker from '@react-native-community/datetimepicker';
 import AvatarUploadModal from '../components/AvatarUploadModal';
+import { useLocalization } from '../localization/LocalizationContext';
 
 type NavigationProp = StackNavigationProp<RootStackParamList, 'SetupProfile'>;
 type RoutePropType = RouteProp<RootStackParamList, 'SetupProfile'>;
@@ -28,6 +35,15 @@ type RoutePropType = RouteProp<RootStackParamList, 'SetupProfile'>;
 interface DropdownOption {
     label: string;
     value: string;
+}
+
+interface ContextDropdownFieldProps {
+    value: string;
+    placeholder: string;
+    options: DropdownOption[];
+    onSelect: (value: string) => void;
+    leftIconName?: keyof typeof Ionicons.glyphMap;
+    useSwiftUi: boolean;
 }
 
 const GENDER_OPTIONS: DropdownOption[] = [
@@ -49,10 +65,136 @@ const CITY_OPTIONS: DropdownOption[] = [
     { label: 'Sharjah', value: 'sharjah' },
 ];
 
+function ContextDropdownField({
+    value,
+    placeholder,
+    options,
+    onSelect,
+    leftIconName,
+    useSwiftUi,
+}: ContextDropdownFieldProps) {
+    const { isRTL } = useLocalization();
+    const [isOpen, setIsOpen] = useState(false);
+    const selectedLabel = value
+        ? options.find((opt) => opt.value === value)?.label ?? placeholder
+        : placeholder;
+
+    if (!useSwiftUi) {
+        return (
+            <>
+                <TouchableOpacity
+                    style={[styles.dropdownButton, isRTL && styles.rowReverse]}
+                    onPress={() => setIsOpen(true)}
+                    activeOpacity={0.75}
+                >
+                    {leftIconName && (
+                        <Ionicons
+                            name={leftIconName}
+                            size={16}
+                            color="#859BAB"
+                            style={isRTL ? styles.iconMarginLeft : styles.iconMarginRight}
+                        />
+                    )}
+                    <Text
+                        style={[
+                            styles.dropdownButtonText,
+                            !value && styles.dropdownPlaceholder,
+                        ]}
+                    >
+                        {selectedLabel}
+                    </Text>
+                    <Ionicons
+                        name="chevron-down"
+                        size={16}
+                        color="#859BAB"
+                    />
+                </TouchableOpacity>
+                <Modal
+                    visible={isOpen}
+                    transparent
+                    animationType="fade"
+                    onRequestClose={() => setIsOpen(false)}
+                >
+                    <TouchableOpacity
+                        style={styles.dropdownOverlay}
+                        onPress={() => setIsOpen(false)}
+                        activeOpacity={1}
+                    >
+                        <View style={styles.dropdownMenu}>
+                            {options.map((item) => (
+                                <TouchableOpacity
+                                    key={item.value}
+                                    style={[styles.dropdownItem, isRTL && styles.rowReverse]}
+                                    onPress={() => {
+                                        onSelect(item.value);
+                                        setIsOpen(false);
+                                    }}
+                                >
+                                    <Text style={styles.dropdownItemText}>
+                                        {item.label}
+                                    </Text>
+                                    {value === item.value && (
+                                        <Ionicons name="checkmark" size={18} color="#3F52FF" />
+                                    )}
+                                </TouchableOpacity>
+                            ))}
+                        </View>
+                    </TouchableOpacity>
+                </Modal>
+            </>
+        );
+    }
+
+    return (
+        <Host>
+            <ContextMenu activationMethod="singlePress">
+                <ContextMenu.Items>
+                    {options.map((item) => (
+                        <SwiftUIButton
+                            key={item.value}
+                            onPress={() => onSelect(item.value)}
+                            systemImage={value === item.value ? 'checkmark' : undefined}
+                        >
+                            {item.label}
+                        </SwiftUIButton>
+                    ))}
+                </ContextMenu.Items>
+                <ContextMenu.Trigger>
+                    <View style={[styles.dropdownButton, isRTL && styles.rowReverse]}>
+                        {leftIconName && (
+                            <Ionicons
+                                name={leftIconName}
+                                size={16}
+                                color="#859BAB"
+                                style={isRTL ? styles.iconMarginLeft : styles.iconMarginRight}
+                            />
+                        )}
+                        <Text
+                            style={[
+                                styles.dropdownButtonText,
+                                !value && styles.dropdownPlaceholder,
+                            ]}
+                        >
+                            {selectedLabel}
+                        </Text>
+                        <Ionicons
+                            name="chevron-down"
+                            size={16}
+                            color="#859BAB"
+                        />
+                    </View>
+                </ContextMenu.Trigger>
+            </ContextMenu>
+        </Host>
+    );
+}
+
 export default function SetupProfileScreen() {
     const navigation = useNavigation<NavigationProp>();
     const route = useRoute<RoutePropType>();
     const insets = useSafeAreaInsets();
+    const canUseSwiftUiContextMenu = Platform.OS === 'ios' && Constants.executionEnvironment !== 'storeClient';
+    const { t, isRTL } = useLocalization();
     const email = route.params?.email || '';
 
     const [firstName, setFirstName] = useState('');
@@ -70,10 +212,6 @@ export default function SetupProfileScreen() {
     const [jobTitle, setJobTitle] = useState('');
     const [termsAccepted, setTermsAccepted] = useState(false);
 
-    const [genderDropdownVisible, setGenderDropdownVisible] = useState(false);
-    const [countryDropdownVisible, setCountryDropdownVisible] = useState(false);
-    const [cityDropdownVisible, setCityDropdownVisible] = useState(false);
-    const [nationalityDropdownVisible, setNationalityDropdownVisible] = useState(false);
     const [avatarUploadVisible, setAvatarUploadVisible] = useState(false);
     const [avatarImage, setAvatarImage] = useState<string | null>(null);
 
@@ -101,6 +239,12 @@ export default function SetupProfileScreen() {
         return `${day}/${month}/${year}`;
     };
 
+    const handleSwiftUiDateSelected = (selected: Date) => {
+        setDateOfBirthValue(selected);
+        setDateOfBirth(formatDate(selected));
+        handleFieldTouch('dateOfBirth');
+    };
+
     const handleDateChange = (_event: any, selected?: Date) => {
         if (Platform.OS === 'android') {
             setDatePickerVisible(false);
@@ -111,51 +255,6 @@ export default function SetupProfileScreen() {
             handleFieldTouch('dateOfBirth');
         }
     };
-
-    const renderDropdown = (
-        visible: boolean,
-        setVisible: (visible: boolean) => void,
-        options: DropdownOption[],
-        selectedValue: string,
-        onSelect: (value: string) => void,
-        label: string,
-        icon?: string
-    ) => (
-        <Modal
-            visible={visible}
-            transparent
-            animationType="fade"
-            onRequestClose={() => setVisible(false)}
-        >
-            <TouchableOpacity
-                style={styles.dropdownOverlay}
-                onPress={() => setVisible(false)}
-            >
-                <View style={styles.dropdownMenu}>
-                    <FlatList
-                        data={options}
-                        keyExtractor={(item) => item.value}
-                        renderItem={({ item }) => (
-                            <TouchableOpacity
-                                style={styles.dropdownItem}
-                                onPress={() => {
-                                    onSelect(item.value);
-                                    setVisible(false);
-                                }}
-                            >
-                                <Text style={styles.dropdownItemText}>
-                                    {item.label}
-                                </Text>
-                                {selectedValue === item.value && (
-                                    <Ionicons name="checkmark" size={18} color="#3F52FF" />
-                                )}
-                            </TouchableOpacity>
-                        )}
-                    />
-                </View>
-            </TouchableOpacity>
-        </Modal>
-    );
 
     return (
         <View style={styles.container}>
@@ -177,12 +276,12 @@ export default function SetupProfileScreen() {
                     {/* Header */}
                     <View style={styles.headerRow}>
                         <TouchableOpacity
-                            style={styles.backBtn}
+                            style={[styles.backBtn, isRTL && styles.backBtnRTL]}
                             onPress={() => navigation.goBack()}
                         >
                             <Ionicons name="chevron-back" size={16} color="#000" />
                         </TouchableOpacity>
-                        <Text style={styles.headerTitle}>Setup Profile</Text>
+                        <Text style={styles.headerTitle}>{t('Setup Profile')}</Text>
                     </View>
 
                     {/* Progress Stepper */}
@@ -213,7 +312,7 @@ export default function SetupProfileScreen() {
                                     <Ionicons name="camera" size={24} color="#3F52FF" />
                                 </View>
                                 <Text style={styles.profilePromptText}>
-                                    You're 10x more likely to get noticed if you have a profile picture!
+                                    {t("You're 10x more likely to get noticed if you have a profile picture!")}
                                 </Text>
                             </>
                         )}
@@ -222,14 +321,14 @@ export default function SetupProfileScreen() {
                     {/* Form Fields */}
                     <View style={styles.formContainer}>
                         {/* Name Row */}
-                        <View style={styles.nameRow}>
+                        <View style={[styles.nameRow, isRTL && styles.rowReverse]}>
                             <View style={styles.nameField}>
                                 <Text style={styles.fieldLabel}>
-                                    First Name<Text style={styles.required}>*</Text>
+                                    {t('First Name')}<Text style={styles.required}>*</Text>
                                 </Text>
                                 <TextInput
                                     style={styles.input}
-                                    placeholder="First name"
+                                    placeholder={t('First Name')}
                                     placeholderTextColor="#859BAB"
                                     value={firstName}
                                     onChangeText={setFirstName}
@@ -238,11 +337,11 @@ export default function SetupProfileScreen() {
                             </View>
                             <View style={styles.nameField}>
                                 <Text style={styles.fieldLabel}>
-                                    Last Name<Text style={styles.required}>*</Text>
+                                    {t('Last Name')}<Text style={styles.required}>*</Text>
                                 </Text>
                                 <TextInput
                                     style={styles.input}
-                                    placeholder="Last name"
+                                    placeholder={t('Last Name')}
                                     placeholderTextColor="#859BAB"
                                     value={lastName}
                                     onChangeText={setLastName}
@@ -254,9 +353,9 @@ export default function SetupProfileScreen() {
                         {/* Phone Number */}
                         <View style={styles.formField}>
                             <Text style={styles.fieldLabel}>
-                                Phone Number<Text style={styles.required}>*</Text>
+                                {t('Phone Number')}<Text style={styles.required}>*</Text>
                             </Text>
-                            <View style={styles.phoneInputContainer}>
+                            <View style={[styles.phoneInputContainer, isRTL && styles.rowReverse]}>
                                 <View style={styles.countryCodeBox}>
                                     <Text style={styles.countryCode}>+971</Text>
                                 </View>
@@ -275,185 +374,106 @@ export default function SetupProfileScreen() {
                         {/* Date of Birth */}
                         <View style={styles.formField}>
                             <Text style={styles.fieldLabel}>
-                                Date of Birth<Text style={styles.required}>*</Text>
+                                {t('Date of Birth')}<Text style={styles.required}>*</Text>
                             </Text>
-                            <TouchableOpacity
-                                style={styles.inputWithIcon}
-                                onPress={() => setDatePickerVisible(true)}
-                                activeOpacity={0.7}
-                            >
-                                <Ionicons name="calendar" size={18} color="#859BAB" />
-                                <TextInput
-                                    style={styles.inputTextWithIcon}
-                                    placeholder="Select date"
-                                    placeholderTextColor="#859BAB"
-                                    value={dateOfBirth}
-                                    editable={false}
-                                    pointerEvents="none"
-                                />
-                            </TouchableOpacity>
+                            {canUseSwiftUiContextMenu ? (
+                                <View style={styles.inputWithIcon}>
+                                    <Ionicons name="calendar" size={18} color="#859BAB" />
+                                    <Host style={styles.swiftUiDateHost}>
+                                        <SwiftUIDateTimePicker
+                                            displayedComponents="date"
+                                            variant="compact"
+                                            initialDate={dateOfBirthValue ? dateOfBirthValue.toISOString() : undefined}
+                                            onDateSelected={handleSwiftUiDateSelected}
+                                        />
+                                    </Host>
+                                </View>
+                            ) : (
+                                <TouchableOpacity
+                                    style={styles.inputWithIcon}
+                                    onPress={() => setDatePickerVisible(true)}
+                                    activeOpacity={0.7}
+                                >
+                                    <Ionicons name="calendar" size={18} color="#859BAB" />
+                                    <TextInput
+                                        style={styles.inputTextWithIcon}
+                                        placeholder={t('Select date')}
+                                        placeholderTextColor="#859BAB"
+                                        value={dateOfBirth}
+                                        editable={false}
+                                        pointerEvents="none"
+                                    />
+                                </TouchableOpacity>
+                            )}
                         </View>
 
                         {/* Gender */}
                         <View style={styles.formField}>
                             <Text style={styles.fieldLabel}>
-                                Gender<Text style={styles.required}>*</Text>
+                                {t('Gender')}<Text style={styles.required}>*</Text>
                             </Text>
-                            <TouchableOpacity
-                                style={styles.dropdownButton}
-                                onPress={() => setGenderDropdownVisible(true)}
-                            >
-                                <Text
-                                    style={[
-                                        styles.dropdownButtonText,
-                                        !gender && styles.dropdownPlaceholder,
-                                    ]}
-                                >
-                                    {gender
-                                        ? GENDER_OPTIONS.find((opt) => opt.value === gender)?.label
-                                        : 'Select Gender'}
-                                </Text>
-                                <Ionicons
-                                    name="chevron-down"
-                                    size={16}
-                                    color="#859BAB"
-                                />
-                            </TouchableOpacity>
-                            {renderDropdown(
-                                genderDropdownVisible,
-                                setGenderDropdownVisible,
-                                GENDER_OPTIONS,
-                                gender,
-                                setGender,
-                                'Gender'
-                            )}
+                            <ContextDropdownField
+                                value={gender}
+                                placeholder={t('Select Gender')}
+                                options={GENDER_OPTIONS.map((option) => ({ ...option, label: t(option.label) }))}
+                                onSelect={setGender}
+                                useSwiftUi={canUseSwiftUiContextMenu}
+                            />
                         </View>
 
                         {/* Country */}
                         <View style={styles.formField}>
                             <Text style={styles.fieldLabel}>
-                                Country of Residence<Text style={styles.required}>*</Text>
+                                {t('Country of Residence')}<Text style={styles.required}>*</Text>
                             </Text>
-                            <TouchableOpacity
-                                style={styles.dropdownButton}
-                                onPress={() => setCountryDropdownVisible(true)}
-                            >
-                                <Ionicons
-                                    name="map-outline"
-                                    size={16}
-                                    color="#859BAB"
-                                    style={{ marginRight: 8 }}
-                                />
-                                <Text
-                                    style={[
-                                        styles.dropdownButtonText,
-                                        !country && styles.dropdownPlaceholder,
-                                    ]}
-                                >
-                                    {country
-                                        ? COUNTRY_OPTIONS.find((opt) => opt.value === country)
-                                            ?.label
-                                        : 'Select Country'}
-                                </Text>
-                                <Ionicons
-                                    name="chevron-down"
-                                    size={16}
-                                    color="#859BAB"
-                                />
-                            </TouchableOpacity>
-                            {renderDropdown(
-                                countryDropdownVisible,
-                                setCountryDropdownVisible,
-                                COUNTRY_OPTIONS,
-                                country,
-                                setCountry,
-                                'Country'
-                            )}
+                            <ContextDropdownField
+                                value={country}
+                                placeholder={t('Select Country')}
+                                options={COUNTRY_OPTIONS.map((option) => ({ ...option, label: t(option.label) }))}
+                                onSelect={setCountry}
+                                leftIconName="map-outline"
+                                useSwiftUi={canUseSwiftUiContextMenu}
+                            />
                         </View>
 
                         {/* City */}
                         <View style={styles.formField}>
                             <Text style={styles.fieldLabel}>
-                                City<Text style={styles.required}>*</Text>
+                                {t('City')}<Text style={styles.required}>*</Text>
                             </Text>
-                            <TouchableOpacity
-                                style={styles.dropdownButton}
-                                onPress={() => setCityDropdownVisible(true)}
-                            >
-                                <Ionicons
-                                    name="map-outline"
-                                    size={16}
-                                    color="#859BAB"
-                                    style={{ marginRight: 8 }}
-                                />
-                                <Text
-                                    style={[
-                                        styles.dropdownButtonText,
-                                        !city && styles.dropdownPlaceholder,
-                                    ]}
-                                >
-                                    {city
-                                        ? CITY_OPTIONS.find((opt) => opt.value === city)?.label
-                                        : 'Select City'}
-                                </Text>
-                                <Ionicons
-                                    name="chevron-down"
-                                    size={16}
-                                    color="#859BAB"
-                                />
-                            </TouchableOpacity>
-                            {renderDropdown(
-                                cityDropdownVisible,
-                                setCityDropdownVisible,
-                                CITY_OPTIONS,
-                                city,
-                                setCity,
-                                'City'
-                            )}
+                            <ContextDropdownField
+                                value={city}
+                                placeholder={t('Select City')}
+                                options={CITY_OPTIONS.map((option) => ({ ...option, label: t(option.label) }))}
+                                onSelect={setCity}
+                                leftIconName="map-outline"
+                                useSwiftUi={canUseSwiftUiContextMenu}
+                            />
                         </View>
 
                         {/* Nationality */}
                         <View style={styles.formField}>
                             <Text style={styles.fieldLabel}>
-                                Nationality<Text style={styles.required}>*</Text>
+                                {t('Nationality')}<Text style={styles.required}>*</Text>
                             </Text>
-                            <TouchableOpacity
-                                style={styles.dropdownButton}
-                                onPress={() => setNationalityDropdownVisible(true)}
-                            >
-                                <Text
-                                    style={[
-                                        styles.dropdownButtonText,
-                                        !nationality && styles.dropdownPlaceholder,
-                                    ]}
-                                >
-                                    {nationality || 'Select Nationality'}
-                                </Text>
-                                <Ionicons
-                                    name="chevron-down"
-                                    size={16}
-                                    color="#859BAB"
-                                />
-                            </TouchableOpacity>
-                            {renderDropdown(
-                                nationalityDropdownVisible,
-                                setNationalityDropdownVisible,
-                                COUNTRY_OPTIONS,
-                                nationality,
-                                setNationality,
-                                'Nationality'
-                            )}
+                            <ContextDropdownField
+                                value={nationality}
+                                placeholder={t('Select Nationality')}
+                                options={COUNTRY_OPTIONS.map((option) => ({ ...option, label: t(option.label) }))}
+                                onSelect={setNationality}
+                                useSwiftUi={canUseSwiftUiContextMenu}
+                            />
                         </View>
 
                         {/* Address */}
                         <View style={styles.formField}>
                             <View style={styles.labelRow}>
-                                <Text style={styles.fieldLabel}>Address</Text>
-                                <Text style={styles.optional}>Optional</Text>
+                                <Text style={styles.fieldLabel}>{t('Address')}</Text>
+                                <Text style={styles.optional}>{t('Optional')}</Text>
                             </View>
                             <TextInput
                                 style={styles.textArea}
-                                placeholder="Street, city, country"
+                                placeholder={t('Address')}
                                 placeholderTextColor="#859BAB"
                                 value={address}
                                 onChangeText={setAddress}
@@ -464,14 +484,14 @@ export default function SetupProfileScreen() {
                         {/* LinkedIn */}
                         <View style={styles.formField}>
                             <View style={styles.labelRow}>
-                                <Text style={styles.fieldLabel}>LinkedIn</Text>
-                                <Text style={styles.optional}>Optional</Text>
+                                <Text style={styles.fieldLabel}>{t('LinkedIn')}</Text>
+                                <Text style={styles.optional}>{t('Optional')}</Text>
                             </View>
-                            <View style={styles.linkedInContainer}>
+                            <View style={[styles.linkedInContainer, isRTL && styles.rowReverse]}>
                                 <Text style={styles.linkedInPrefix}>linkedin.com/in/</Text>
                                 <TextInput
                                     style={styles.linkedInInput}
-                                    placeholder="your-handle"
+                                    placeholder={t('your-handle')}
                                     placeholderTextColor="#859BAB"
                                     value={linkedIn}
                                     onChangeText={setLinkedIn}
@@ -482,14 +502,14 @@ export default function SetupProfileScreen() {
                         {/* Job Title */}
                         <View style={styles.formField}>
                             <View style={styles.labelRow}>
-                                <Text style={styles.fieldLabel}>Job Title</Text>
-                                <Text style={styles.optional}>Optional</Text>
+                                <Text style={styles.fieldLabel}>{t('Job Title')}</Text>
+                                <Text style={styles.optional}>{t('Optional')}</Text>
                             </View>
-                            <TouchableOpacity style={styles.inputWithIcon}>
+                            <TouchableOpacity style={[styles.inputWithIcon, isRTL && styles.rowReverse]}>
                                 <Ionicons name="briefcase" size={18} color="#859BAB" />
                                 <TextInput
                                     style={styles.inputTextWithIcon}
-                                    placeholder="Your job title"
+                                    placeholder={t('Job Title')}
                                     placeholderTextColor="#859BAB"
                                     value={jobTitle}
                                     onChangeText={setJobTitle}
@@ -498,7 +518,7 @@ export default function SetupProfileScreen() {
                         </View>
 
                         {/* Terms & Conditions */}
-                        <View style={styles.termsContainer}>
+                        <View style={[styles.termsContainer, isRTL && styles.rowReverse]}>
                             <TouchableOpacity
                                 style={styles.checkbox}
                                 onPress={() => setTermsAccepted(!termsAccepted)}
@@ -516,8 +536,8 @@ export default function SetupProfileScreen() {
                                 )}
                             </TouchableOpacity>
                             <Text style={styles.termsText}>
-                                I agree to the{' '}
-                                <Text style={styles.termsLink}>Terms & Conditions</Text>
+                                {t('I agree to the')}{' '}
+                                <Text style={styles.termsLink}>{t('Terms & Conditions')}</Text>
                             </Text>
                         </View>
 
@@ -535,13 +555,13 @@ export default function SetupProfileScreen() {
                             }}
                             disabled={!isFormValid}
                         >
-                            <Text style={styles.signUpBtnText}>Sign Up</Text>
+                            <Text style={styles.signUpBtnText}>{t('Sign Up')}</Text>
                         </TouchableOpacity>
                     </View>
                 </ScrollView>
             </KeyboardAvoidingView>
 
-            {datePickerVisible && Platform.OS === 'ios' && (
+            {!canUseSwiftUiContextMenu && datePickerVisible && Platform.OS === 'ios' && (
                 <Modal transparent animationType="slide" onRequestClose={() => setDatePickerVisible(false)}>
                     <TouchableOpacity
                         style={styles.datePickerOverlay}
@@ -551,10 +571,10 @@ export default function SetupProfileScreen() {
                         <TouchableOpacity style={styles.datePickerSheet} activeOpacity={1}>
                             <View style={styles.datePickerHeader}>
                                 <TouchableOpacity onPress={() => setDatePickerVisible(false)}>
-                                    <Text style={styles.datePickerDone}>Done</Text>
+                                    <Text style={styles.datePickerDone}>{t('Done')}</Text>
                                 </TouchableOpacity>
                             </View>
-                            <DateTimePicker
+                            <CommunityDateTimePicker
                                 value={dateOfBirthValue ?? new Date(2000, 0, 1)}
                                 mode="date"
                                 display="spinner"
@@ -566,8 +586,8 @@ export default function SetupProfileScreen() {
                 </Modal>
             )}
 
-            {datePickerVisible && Platform.OS === 'android' && (
-                <DateTimePicker
+            {!canUseSwiftUiContextMenu && datePickerVisible && Platform.OS === 'android' && (
+                <CommunityDateTimePicker
                     value={dateOfBirthValue ?? new Date(2000, 0, 1)}
                     mode="date"
                     display="default"
@@ -605,6 +625,15 @@ const styles = StyleSheet.create({
         marginBottom: 24,
         position: 'relative',
     },
+    rowReverse: {
+        flexDirection: 'row-reverse',
+    },
+    iconMarginRight: {
+        marginRight: 8,
+    },
+    iconMarginLeft: {
+        marginLeft: 8,
+    },
     backBtn: {
         position: 'absolute',
         left: 0,
@@ -615,9 +644,14 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         justifyContent: 'center',
     },
+    backBtnRTL: {
+        left: undefined,
+        right: 0,
+        transform: [{ rotate: '180deg' }],
+    },
     headerTitle: {
         fontSize: 18,
-        fontWeight: '600',
+        fontFamily: 'InstrumentSans_600SemiBold',
         color: '#000000',
     },
     stepperRow: {
@@ -653,7 +687,7 @@ const styles = StyleSheet.create({
     profilePromptText: {
         flex: 1,
         fontSize: 14,
-        fontWeight: '500',
+        fontFamily: 'InstrumentSans_500Medium',
         color: '#3F52FF',
         lineHeight: 20,
     },
@@ -694,7 +728,7 @@ const styles = StyleSheet.create({
     },
     fieldLabel: {
         fontSize: 14,
-        fontWeight: '600',
+        fontFamily: 'InstrumentSans_600SemiBold',
         color: '#000000',
         lineHeight: 22,
     },
@@ -703,7 +737,7 @@ const styles = StyleSheet.create({
     },
     optional: {
         fontSize: 12,
-        fontWeight: '400',
+        fontFamily: 'InstrumentSans_400Regular',
         color: '#859BAB',
     },
     labelRow: {
@@ -737,7 +771,7 @@ const styles = StyleSheet.create({
     },
     countryCode: {
         fontSize: 16,
-        fontWeight: '600',
+        fontFamily: 'InstrumentSans_600SemiBold',
         color: '#000000',
     },
     phoneInput: {
@@ -766,6 +800,11 @@ const styles = StyleSheet.create({
         flex: 1,
         fontSize: 16,
         color: '#000000',
+    },
+    swiftUiDateHost: {
+        flex: 1,
+        minHeight: 32,
+        justifyContent: 'center',
     },
     dropdownButton: {
         height: 44,
@@ -828,7 +867,7 @@ const styles = StyleSheet.create({
     dropdownItemText: {
         fontSize: 16,
         color: '#000000',
-        fontWeight: '500',
+        fontFamily: 'InstrumentSans_500Medium',
     },
     textArea: {
         height: 149,
@@ -856,7 +895,7 @@ const styles = StyleSheet.create({
     linkedInPrefix: {
         fontSize: 14,
         color: '#859BAB',
-        fontWeight: '500',
+        fontFamily: 'InstrumentSans_500Medium',
     },
     linkedInInput: {
         flex: 1,
@@ -891,7 +930,7 @@ const styles = StyleSheet.create({
     },
     termsText: {
         fontSize: 14,
-        fontWeight: '500',
+        fontFamily: 'InstrumentSans_500Medium',
         color: '#000000',
         flex: 1,
     },
@@ -913,7 +952,7 @@ const styles = StyleSheet.create({
     signUpBtnText: {
         color: '#FFFFFF',
         fontSize: 16,
-        fontWeight: '600',
+        fontFamily: 'InstrumentSans_600SemiBold',
     },
     datePickerOverlay: {
         flex: 1,
@@ -937,6 +976,6 @@ const styles = StyleSheet.create({
     datePickerDone: {
         color: '#3F52FF',
         fontSize: 16,
-        fontWeight: '600',
+        fontFamily: 'InstrumentSans_600SemiBold',
     },
 });

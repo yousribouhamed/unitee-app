@@ -14,6 +14,8 @@ import { useNavigation } from '@react-navigation/native';
 import { StackNavigationProp } from '@react-navigation/stack';
 import { RootStackParamList } from '../navigation';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useLocalization } from '../localization/LocalizationContext';
+import { useTheme } from '../theme/ThemeContext';
 
 const { width } = Dimensions.get('window');
 
@@ -25,6 +27,8 @@ const bgImage = require('../assets/bg-setup-complete.png');
 export default function WelcomeScreen() {
     const navigation = useNavigation<NavigationProp>();
     const insets = useSafeAreaInsets();
+    const { t } = useLocalization();
+    const { primaryColor } = useTheme();
 
     const handleLetsGo = () => {
         navigation.reset({
@@ -91,17 +95,17 @@ export default function WelcomeScreen() {
             <View style={[styles.contentWrapper, { bottom: 37 + (insets.bottom > 0 ? insets.bottom : 0) }]}>
                 {/* Text Container */}
                 <View style={styles.textContainer}>
-                    <Text style={styles.title}>Welcome to Unitee Social!</Text>
-                    <Text style={styles.subtitle}>You're successfully logged in</Text>
+                    <Text style={styles.title}>{t('Welcome to Unitee Social!')}</Text>
+                    <Text style={styles.subtitle}>{t("You're successfully logged in")}</Text>
                 </View>
 
                 {/* Let's GO! Button */}
                 <TouchableOpacity
-                    style={styles.button}
+                    style={[styles.button, { shadowColor: primaryColor }]}
                     activeOpacity={0.85}
                     onPress={handleLetsGo}
                 >
-                    <Text style={styles.buttonText}>Let's GO!</Text>
+                    <Text style={[styles.buttonText, { color: primaryColor }]}>{t("Let's GO!")}</Text>
                 </TouchableOpacity>
             </View>
 
@@ -168,13 +172,13 @@ const styles = StyleSheet.create({
     },
     title: {
         fontSize: 18,
-        fontWeight: '600',
+        fontFamily: 'InstrumentSans_600SemiBold',
         color: '#FFFFFF',
         textAlign: 'center',
     },
     subtitle: {
         fontSize: 14,
-        fontWeight: '600',
+        fontFamily: 'InstrumentSans_600SemiBold',
         color: '#B0BFC9',
         textAlign: 'center',
     },
@@ -197,7 +201,7 @@ const styles = StyleSheet.create({
     },
     buttonText: {
         fontSize: 14,
-        fontWeight: 'bold',
+        fontFamily: 'InstrumentSans_700Bold',
         color: '#3F52FF',
     },
 

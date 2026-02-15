@@ -140,7 +140,7 @@ const styles = StyleSheet.create({
     },
     message: {
         fontSize: 14,
-        fontWeight: '500',
+        fontFamily: 'InstrumentSans_500Medium',
         lineHeight: 22,
         flex: 1,
     },

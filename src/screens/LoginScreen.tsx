@@ -1,16 +1,18 @@
 import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
+import { useLocalization } from '../localization/LocalizationContext';
 
 export default function LoginScreen() {
+    const { t } = useLocalization();
     return (
         <View style={styles.container}>
             <StatusBar style="auto" />
-            <Text style={styles.title}>Welcome Back!</Text>
-            <Text style={styles.subtitle}>Login functionality coming soon...</Text>
+            <Text style={styles.title}>{t('Welcome Back!')}</Text>
+            <Text style={styles.subtitle}>{t('Login functionality coming soon...')}</Text>
 
             <TouchableOpacity style={styles.button}>
-                <Text style={styles.buttonText}>Sign In</Text>
+                <Text style={styles.buttonText}>{t('Sign In')}</Text>
             </TouchableOpacity>
         </View>
     );
@@ -26,7 +28,7 @@ const styles = StyleSheet.create({
     },
     title: {
         fontSize: 24,
-        fontWeight: 'bold',
+        fontFamily: 'InstrumentSans_700Bold',
         marginBottom: 10,
     },
     subtitle: {
@@ -46,6 +48,6 @@ const styles = StyleSheet.create({
     buttonText: {
         color: '#fff',
         fontSize: 16,
-        fontWeight: '600',
+        fontFamily: 'InstrumentSans_600SemiBold',
     },
 });

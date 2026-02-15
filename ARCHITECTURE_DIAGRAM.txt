@@ -1,0 +1,217 @@
+╔══════════════════════════════════════════════════════════════════════════════╗
+║                    UNITEE PORTAL ↔ APP INTEGRATION                           ║
+╚══════════════════════════════════════════════════════════════════════════════╝
+
+┌─────────────────────────────────────────────────────────────────────────────┐
+│                         UNITEE PORTAL (Website)                              │
+│                                                                               │
+│  ┌──────────────────────────────────────────────────────────────────────┐   │
+│  │  Admin Dashboard                                                     │   │
+│  │  - Create Announcement                                              │   │
+│  │  - Publish Event                                                    │   │
+│  │  - Send Notification                                               │   │
+│  │  - Post Message                                                    │   │
+│  └──────────────────────────────────────────────────────────────────────┘   │
+│                                      │                                       │
+│                                      ▼                                       │
+│  ┌──────────────────────────────────────────────────────────────────────┐   │
+│  │  Portal Backend API                                                  │   │
+│  │  ┌──────────────┐  ┌──────────────┐  ┌──────────────┐              │   │
+│  │  │ Announcements│  │   Events     │  │ Chapters     │              │   │
+│  │  │   Endpoint   │  │  Endpoint    │  │  Endpoint    │              │   │
+│  │  └──────────────┘  └──────────────┘  └──────────────┘              │   │
+│  │  ┌──────────────┐  ┌──────────────┐  ┌──────────────┐              │   │
+│  │  │Notifications │  │  Messages    │  │ User Profile │              │   │
+│  │  │  Endpoint    │  │  Endpoint    │  │  Endpoint    │              │   │
+│  │  └──────────────┘  └──────────────┘  └──────────────┘              │   │
+│  └──────────────────────────────────────────────────────────────────────┘   │
+│                          │                                                   │
+│        ┌─────────────────┼─────────────────┐                               │
+│        │                 │                 │                               │
+│        ▼                 ▼                 ▼                               │
+│   ┌────────────┐  ┌──────────────┐  ┌──────────────┐                      │
+│   │ REST API   │  │   WebSocket  │  │   Database   │                      │
+│   │ (HTTP)     │  │   (Real-time)│  │   (MongoDB)  │                      │
+│   └────────────┘  └──────────────┘  └──────────────┘                      │
+│        │                 │                 │                               │
+└────────┼─────────────────┼─────────────────┼───────────────────────────────┘
+         │                 │                 │
+    HTTP │                 │ WebSocket       │ TCP
+         │                 │                 │
+    ┌────▼─────────────────▼─────────────────▼────────────────────────────┐
+    │                                                                      │
+    │         📱 UNITEE APP (React Native Expo)                          │
+    │                                                                      │
+    │  ┌──────────────────────────────────────────────────────────────┐  │
+    │  │               /src/services/api.ts                           │  │
+    │  │  ┌────────────────────────────────────────────────────────┐  │  │
+    │  │  │ API Service                                            │  │  │
+    │  │  │ • Makes HTTP requests to backend                       │  │  │
+    │  │  │ • Handles auth tokens                                 │  │  │
+    │  │  │ • Error handling & retry logic                        │  │  │
+    │  │  │ • Methods: getAnnouncements(), getEvents(), etc.      │  │  │
+    │  │  └────────────────────────────────────────────────────────┘  │  │
+    │  └──────────────────────────────────────────────────────────────┘  │
+    │                                 │                                   │
+    │  ┌──────────────────────────────▼──────────────────────────────┐  │
+    │  │          /src/services/DataContext.tsx                      │  │
+    │  │  ┌────────────────────────────────────────────────────────┐  │  │
+    │  │  │ Global Data Context (React State)                      │  │  │
+    │  │  │ • announcements[]                                       │  │  │
+    │  │  │ • events[]                                              │  │  │
+    │  │  │ • chapters[]                                            │  │  │
+    │  │  │ • notifications[]                                       │  │  │
+    │  │  │ • Provides: useData() hook                             │  │  │
+    │  │  │ • Auto-syncs on app launch                             │  │  │
+    │  │  │ • Polls every 5 minutes                                │  │  │
+    │  │  └────────────────────────────────────────────────────────┘  │  │
+    │  └──────────────────────────────────────────────────────────────┘  │
+    │                                 │                                   │
+    │  ┌──────────────────────────────▼──────────────────────────────┐  │
+    │  │         /src/services/useRealtimeUpdates.ts                 │  │
+    │  │  ┌────────────────────────────────────────────────────────┐  │  │
+    │  │  │ Real-time Updates Hook                                 │  │  │
+    │  │  │ • WebSocket connection                                 │  │  │
+    │  │  │ • Listens for: announcement_created, event_updated... │  │  │
+    │  │  │ • Auto-reconnect logic                                 │  │  │
+    │  │  │ • Fallback to polling if WS fails                     │  │  │
+    │  │  └────────────────────────────────────────────────────────┘  │  │
+    │  └──────────────────────────────────────────────────────────────┘  │
+    │                                 │                                   │
+    │  ┌──────────────────────────────▼──────────────────────────────┐  │
+    │  │                     Screens & Components                     │  │
+    │  │  ┌──────────────┐  ┌──────────────┐  ┌──────────────┐       │  │
+    │  │  │ HomeScreen   │  │ EventsScreen │  │ProfileScreen │       │  │
+    │  │  │ • Displays   │  │ • Show events│  │ • Displays   │       │  │
+    │  │  │ announcements│  │ • RSVP btn   │  │ notifications        │  │
+    │  │  │ • Uses       │  │ • Uses       │  │ • Uses useData()     │  │
+    │  │  │ useData()    │  │ useData()    │  └──────────────┘       │  │
+    │  │  └──────────────┘  └──────────────┘  ┌──────────────┐       │  │
+    │  │  ┌──────────────┐  ┌──────────────┐  │ ChatScreen   │       │  │
+    │  │  │ NotifScreen  │  │ CalendarView │  │ • Real-time  │       │  │
+    │  │  │ • Badge cnt  │  │ • Event date │  │ • Messages   │       │  │
+    │  │  │ • Mark read  │  │ • Uses       │  │ • Uses       │       │  │
+    │  │  │ • Uses       │  │ useData()    │  │ useData()    │       │  │
+    │  │  │ useData()    │  └──────────────┘  └──────────────┘       │  │
+    │  │  └──────────────┘                                            │  │
+    │  └──────────────────────────────────────────────────────────────┘  │
+    │                                                                      │
+    └──────────────────────────────────────────────────────────────────────┘
+
+
+╔══════════════════════════════════════════════════════════════════════════════╗
+║                         DATA FLOW EXAMPLE                                    ║
+╚══════════════════════════════════════════════════════════════════════════════╝
+
+1️⃣  ADMIN CREATES ANNOUNCEMENT IN PORTAL
+    │
+    └──→ Portal saves to database
+         │
+         └──→ Backend emits WebSocket event:
+              {
+                "type": "announcement_created",
+                "data": { "id": "123", "title": "New Event", ... }
+              }
+
+2️⃣  WEBSOCKET EVENT REACHES APP
+    │
+    └──→ useRealtimeUpdates() receives event
+         │
+         └──→ Calls handleRealtimeMessage()
+              │
+              └──→ Calls syncAllData()
+
+3️⃣  APP SYNCS DATA
+    │
+    └──→ API Service calls /api/announcements
+         │
+         └──→ Backend returns updated list
+              │
+              └──→ DataContext updates state
+                   │
+                   └──→ All components re-render
+
+4️⃣  USER SEES NEW ANNOUNCEMENT
+    │
+    └──→ HomeScreen displays:
+         ✅ "New Event" announcement appears
+         ✅ Timestamp: Just now
+         ✅ From: Admin name
+
+
+╔══════════════════════════════════════════════════════════════════════════════╗
+║                      SYNC STRATEGIES                                         ║
+╚══════════════════════════════════════════════════════════════════════════════╝
+
+REAL-TIME (Preferred)
+┌─────────────────────────────────────────────────────────────────┐
+│ WebSocket Connection                                            │
+│ ├─ Instant updates when data changes in portal                 │
+│ ├─ Low bandwidth                                               │
+│ ├─ Auto-reconnect with exponential backoff                     │
+│ └─ Falls back to polling if connection drops                   │
+└─────────────────────────────────────────────────────────────────┘
+
+POLLING (Fallback)
+┌─────────────────────────────────────────────────────────────────┐
+│ Timed Requests                                                  │
+│ ├─ Every 5 minutes by default                                  │
+│ ├─ Works when WebSocket unavailable                            │
+│ ├─ Simple, no extra infrastructure                             │
+│ └─ Higher bandwidth usage                                      │
+└─────────────────────────────────────────────────────────────────┘
+
+MANUAL REFRESH
+┌─────────────────────────────────────────────────────────────────┐
+│ User-Initiated                                                  │
+│ ├─ Pull-to-refresh gesture                                     │
+│ ├─ Sync button in UI                                           │
+│ ├─ Guaranteed fresh data                                       │
+│ └─ Called via syncAllData() method                             │
+└─────────────────────────────────────────────────────────────────┘
+
+
+╔══════════════════════════════════════════════════════════════════════════════╗
+║                         AUTHENTICATION FLOW                                  ║
+╚══════════════════════════════════════════════════════════════════════════════╝
+
+1. User enters credentials in Login Screen
+   │
+   ▼
+2. App calls apiService.login(email, password)
+   │
+   ▼
+3. Backend validates & returns JWT token
+   │
+   ▼
+4. App calls apiService.setAuthToken(token)
+   │
+   ▼
+5. All subsequent API calls include:
+   Authorization: Bearer <token>
+   │
+   ▼
+6. Token refreshed automatically when expired
+
+
+╔══════════════════════════════════════════════════════════════════════════════╗
+║                    FILE STRUCTURE CREATED                                    ║
+╚══════════════════════════════════════════════════════════════════════════════╝
+
+/Users/mac/Unitee/unite app/
+├── src/
+│   ├── services/
+│   │   ├── api.ts                    ← REST API Client
+│   │   ├── DataContext.tsx           ← Global State Management
+│   │   ├── useRealtimeUpdates.ts     ← Real-time Sync Hook
+│   │   ├── SETUP_GUIDE.md            ← Setup Instructions
+│   │   └── INTEGRATION_EXAMPLES.md   ← Code Examples
+│   ├── screens/                      ← Your screens (use useData())
+│   ├── components/                   ← Your components
+│   └── navigation/                   ← Navigation setup
+├── PORTAL_INTEGRATION_QUICK_START.md ← Start here!
+├── INTEGRATION_SUMMARY.md            ← This document
+├── BACKEND_WEBSOCKET_EXAMPLE.md      ← Backend setup
+├── ARCHITECTURE_DIAGRAM.txt          ← Architecture
+└── .env                              ← API URLs (create this)
+
