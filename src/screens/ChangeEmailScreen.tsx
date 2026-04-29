@@ -305,7 +305,7 @@ const styles = StyleSheet.create({
 
     /* Button */
     updateButton: {
-        backgroundColor: '#3F52FF',
+        backgroundColor: '#CBD5E1',
         borderRadius: 12, // Or from theme? Design uses Button component. Usually 12px or 9999px.
         // Node 1294:4016 -> Button.
         // Assuming typical primary button style.

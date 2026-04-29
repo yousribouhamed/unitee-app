@@ -8,7 +8,6 @@ import {
     KeyboardAvoidingView,
     Platform,
     Animated,
-    ScrollView,
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
@@ -16,8 +15,8 @@ import { StackNavigationProp } from '@react-navigation/stack';
 import { RootStackParamList } from '../navigation';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import Toast from '../components/Toast';
 import { useLocalization } from '../localization/LocalizationContext';
+import { useTheme } from '../theme/ThemeContext';
 
 type NavigationProp = StackNavigationProp<RootStackParamList, 'EmailOTPVerification'>;
 type RoutePropType = RouteProp<RootStackParamList, 'EmailOTPVerification'>;
@@ -30,6 +29,7 @@ export default function EmailOTPVerificationScreen() {
     const insets = useSafeAreaInsets();
     const fadeAnim = useRef(new Animated.Value(0)).current;
     const { t, isRTL } = useLocalization();
+    const { primaryColor } = useTheme();
 
     // Get email from route params
     const email = route.params?.email || 'user@example.com';
@@ -137,40 +137,33 @@ export default function EmailOTPVerificationScreen() {
     const emailDisplay = email.replace(/(.{2})(.*)(@.*)/, '$1***$3');
 
     return (
-        <View style={styles.container}>
+        <Animated.View style={[styles.container, { opacity: fadeAnim }]}>
             <StatusBar style="dark" />
 
             <KeyboardAvoidingView
                 style={{ flex: 1 }}
                 behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
             >
-                <ScrollView
-                    style={{ flex: 1 }}
-                    contentContainerStyle={[
-                        styles.scrollContent,
-                        { paddingTop: insets.top + 20 },
-                    ]}
-                    keyboardShouldPersistTaps="handled"
-                    showsVerticalScrollIndicator={false}
-                >
-                    {/* Back Button */}
-                    <TouchableOpacity
-                        style={[styles.backBtn, isRTL && styles.backBtnRTL]}
-                        onPress={() => navigation.goBack()}
-                    >
-                        <Ionicons name="chevron-back" size={16} color="#000" />
-                    </TouchableOpacity>
+                <View style={[styles.content, { paddingTop: insets.top + 20 }]}>
+                    <View style={styles.headerContainer}>
+                        <TouchableOpacity
+                            style={[styles.backBtn, isRTL && styles.backBtnRTL]}
+                            onPress={() => navigation.goBack()}
+                            activeOpacity={0.7}
+                        >
+                            <Ionicons name="chevron-back" size={16} color="#000" />
+                        </TouchableOpacity>
+                        <Text style={styles.headerTitle}>{t('Verify Your Email')}</Text>
+                    </View>
 
-                    {/* Header */}
-                    <Text style={styles.header}>{t('Verify Your Email')}</Text>
+                    <View style={styles.contactInfoContainer}>
+                        <Text style={styles.contactInfoLabel}>{t('We sent a 4-digit code to')}</Text>
+                        <Text style={styles.contactValue}>{emailDisplay}</Text>
+                    </View>
 
-                    {/* Description */}
-                    <Text style={styles.description}>
-                        {t('We sent a 4-digit code to')} {emailDisplay}
-                    </Text>
-
-                    {/* OTP Inputs */}
                     <View style={styles.otpContainer}>
+                        <Text style={styles.otpLabel}>{t('Enter Verification Code')}</Text>
+
                         <View style={styles.otpInputsRow}>
                             {Array.from({ length: OTP_LENGTH }).map((_, index) => (
                                 <View key={index} style={styles.otpInputWrapper}>
@@ -182,9 +175,9 @@ export default function EmailOTPVerificationScreen() {
                                             styles.otpInput,
                                             isError && styles.otpInputError,
                                             focusedIndex === index && !isError && styles.otpInputFocused,
+                                            otp[index] && !isError && styles.otpInputFilled,
+                                            (focusedIndex === index || otp[index]) && !isError && { borderColor: primaryColor },
                                         ]}
-                                        placeholder="•"
-                                        placeholderTextColor="#D5DDE2"
                                         value={otp[index] || ''}
                                         onChangeText={(text) => handleOtpChange(text, index)}
                                         onKeyPress={(e) => handleKeyPress(e, index)}
@@ -192,25 +185,41 @@ export default function EmailOTPVerificationScreen() {
                                         onBlur={() => setFocusedIndex(null)}
                                         keyboardType="number-pad"
                                         maxLength={1}
+                                        textAlign="center"
                                         editable={!isLoading}
                                     />
                                 </View>
                             ))}
                         </View>
 
-                        {/* Error Message */}
-                        {isError && (
-                            <Text style={styles.errorText}>
-                                {t('Wrong code, please try again')}
-                            </Text>
+                        {showErrorToast && (
+                            <View style={styles.inlineAlert}>
+                                <Ionicons name="alert-circle" size={18} color="#F43F42" />
+                                <Text style={styles.inlineAlertText}>{t('Wrong code, please try again')}</Text>
+                            </View>
                         )}
+
+                        <View style={[styles.resendContainer, isRTL && styles.rowReverse]}>
+                            <Text style={styles.resendText}>{t("Didn't receive the code? ")}</Text>
+                            <TouchableOpacity onPress={handleResendOTP} disabled={resendTimer > 0}>
+                                <Text style={[
+                                    styles.resendLink,
+                                    { color: primaryColor },
+                                    resendTimer > 0 && styles.resendLinkDisabled
+                                ]}>
+                                    {resendTimer > 0 ? `${t('Resend in')} ${resendTimer}s` : t('Resend Code')}
+                                </Text>
+                            </TouchableOpacity>
+                        </View>
                     </View>
 
-                    {/* Verify Button */}
+                    <View style={{ flex: 1 }} />
+
                     <TouchableOpacity
                         style={[
                             styles.verifyBtn,
-                            (otp.length !== OTP_LENGTH || isLoading) && styles.disabledBtn,
+                            { backgroundColor: primaryColor },
+                            (otp.length !== OTP_LENGTH || isLoading) && styles.verifyBtnDisabled,
                         ]}
                         onPress={handleVerify}
                         disabled={otp.length !== OTP_LENGTH || isLoading}
@@ -221,38 +230,10 @@ export default function EmailOTPVerificationScreen() {
                         </Text>
                     </TouchableOpacity>
 
-                    {/* Resend OTP */}
-                    <View style={[styles.resendContainer, isRTL && styles.rowReverse]}>
-                        <Text style={styles.resendText}>{t("Didn't receive the code? ")}</Text>
-                        <TouchableOpacity
-                            onPress={handleResendOTP}
-                            disabled={resendTimer > 0}
-                        >
-                            <Text
-                                style={[
-                                    styles.resendLink,
-                                    resendTimer > 0 && styles.resendLinkDisabled,
-                                ]}
-                            >
-                                {resendTimer > 0
-                                    ? `${t('Resend in')} ${resendTimer}s`
-                                    : t('Resend Code')}
-                            </Text>
-                        </TouchableOpacity>
-                    </View>
-                </ScrollView>
+                    <View style={{ height: insets.bottom + 20 }} />
+                </View>
             </KeyboardAvoidingView>
-
-            {/* Toast */}
-            {showErrorToast && (
-                <Toast
-                    message={t('Wrong code, please try again')}
-                    type="error"
-                    duration={1500}
-                    onDismiss={() => setShowErrorToast(false)}
-                />
-            )}
-        </View>
+        </Animated.View>
     );
 }
 
@@ -261,110 +242,165 @@ const styles = StyleSheet.create({
         flex: 1,
         backgroundColor: '#FFFFFF',
     },
-    scrollContent: {
+    content: {
+        flex: 1,
         paddingHorizontal: 20,
     },
+    headerContainer: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+        marginBottom: 66,
+        position: 'relative',
+        height: 34,
+    },
     backBtn: {
+        position: 'absolute',
+        left: 0,
+        zIndex: 1,
         width: 34,
         height: 34,
         borderRadius: 9999,
         backgroundColor: '#ECEFF2',
         alignItems: 'center',
         justifyContent: 'center',
-        marginBottom: 20,
     },
     backBtnRTL: {
-        alignSelf: 'flex-end',
+        left: undefined,
+        right: 0,
         transform: [{ rotate: '180deg' }],
     },
-    header: {
-        fontSize: 24,
-        fontFamily: 'InstrumentSans_700Bold',
+    headerTitle: {
+        fontSize: 18,
+        fontFamily: 'InstrumentSans_600SemiBold',
         color: '#000000',
-        marginBottom: 12,
-        lineHeight: 32,
+        letterSpacing: 0,
+        lineHeight: 22,
     },
-    description: {
-        fontSize: 16,
+    contactInfoContainer: {
+        alignItems: 'center',
+        marginBottom: 41,
+        gap: 8,
+    },
+    contactInfoLabel: {
+        fontSize: 14,
+        fontFamily: 'InstrumentSans_600SemiBold',
+        color: '#859BAB',
+        textAlign: 'center',
+        lineHeight: 22,
+    },
+    contactValue: {
+        fontSize: 18,
         fontFamily: 'InstrumentSans_400Regular',
-        color: '#668091',
-        marginBottom: 32,
-        lineHeight: 24,
+        color: '#000000',
+        letterSpacing: -0.4316,
+        lineHeight: 28,
     },
     otpContainer: {
-        marginBottom: 32,
+        gap: 16,
+        marginBottom: 48,
+    },
+    otpLabel: {
+        fontSize: 14,
+        fontFamily: 'InstrumentSans_600SemiBold',
+        color: '#859BAB',
+        textAlign: 'center',
+        lineHeight: 22,
     },
     otpInputsRow: {
         flexDirection: 'row',
-        justifyContent: 'space-between',
-        gap: 12,
-        marginBottom: 12,
+        gap: 16,
+        justifyContent: 'center',
     },
     otpInputWrapper: {
         flex: 1,
+        maxWidth: 60,
     },
     otpInput: {
-        height: 56,
-        borderWidth: 2,
+        width: '100%',
+        height: 44,
+        backgroundColor: '#F9FAFB',
+        borderWidth: 1,
         borderColor: '#D5DDE2',
         borderRadius: 12,
-        backgroundColor: '#F9FAFB',
-        fontSize: 24,
+        fontSize: 20,
         fontFamily: 'InstrumentSans_600SemiBold',
-        textAlign: 'center',
         color: '#000000',
+        textAlign: 'center',
     },
     otpInputFocused: {
-        borderColor: '#3F52FF',
+        borderColor: '#D5DDE2',
+        backgroundColor: '#F0F2FF',
+    },
+    otpInputFilled: {
+        borderColor: '#D5DDE2',
         backgroundColor: '#FFFFFF',
     },
     otpInputError: {
         borderColor: '#F43F42',
-        backgroundColor: '#FFF5F5',
-    },
-    errorText: {
-        fontSize: 12,
-        fontFamily: 'InstrumentSans_600SemiBold',
+        borderWidth: 2,
+        backgroundColor: '#F9FAFB',
         color: '#F43F42',
-        textAlign: 'center',
+    },
+    inlineAlert: {
+        marginTop: 16,
+        alignSelf: 'center',
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 8,
+        paddingHorizontal: 16,
+        paddingVertical: 10,
+        borderRadius: 12,
+        backgroundColor: '#FEE2E2',
+    },
+    inlineAlertText: {
+        fontSize: 14,
+        fontFamily: 'InstrumentSans_600SemiBold',
+        color: '#111827',
     },
     verifyBtn: {
-        backgroundColor: '#3F52FF',
+        width: '100%',
+        backgroundColor: '#CBD5E1',
         height: 44,
         borderRadius: 8,
+        paddingHorizontal: 12,
+        paddingVertical: 12,
         alignItems: 'center',
         justifyContent: 'center',
-        marginBottom: 24,
-    },
-    disabledBtn: {
-        opacity: 0.5,
+        marginBottom: 12,
     },
     verifyBtnText: {
         color: '#FFFFFF',
         fontSize: 16,
         fontFamily: 'InstrumentSans_600SemiBold',
+        lineHeight: 20,
     },
     resendContainer: {
         flexDirection: 'row',
         justifyContent: 'center',
         alignItems: 'center',
-        gap: 8,
+        flexWrap: 'wrap',
     },
     rowReverse: {
         flexDirection: 'row-reverse',
     },
     resendText: {
         fontSize: 14,
-        fontFamily: 'InstrumentSans_400Regular',
-        color: '#668091',
+        fontFamily: 'InstrumentSans_600SemiBold',
+        color: '#859BAB',
+        lineHeight: 22,
     },
     resendLink: {
         fontSize: 14,
         fontFamily: 'InstrumentSans_600SemiBold',
-        color: '#3F52FF',
+        color: '#22292F',
+        lineHeight: 22,
+        textDecorationLine: 'underline',
     },
     resendLinkDisabled: {
         opacity: 0.5,
-        color: '#668091',
+    },
+    verifyBtnDisabled: {
+        opacity: 0.5,
     },
 });

@@ -3,10 +3,12 @@ import apiService from '../services/api';
 import { supabase } from '../services/supabase';
 
 const DEFAULT_PRIMARY_COLOR = '#3F52FF';
+const DEFAULT_CHAT_BACKGROUND_COLOR = '#FFFFFF';
 
 interface ThemeContextValue {
   primaryColor: string;
   invertColor: string;
+  chatBackgroundColor: string;
   splashLogoUrl: string | null;
   getStartedLogoUrl: string | null;
   getStartedBackgroundUrl: string | null;
@@ -15,6 +17,10 @@ interface ThemeContextValue {
 }
 
 const ThemeContext = React.createContext<ThemeContextValue | undefined>(undefined);
+
+export function replacePrimaryColor(xml: string, primaryColor: string): string {
+  return xml.replace(/#3F52FF/gi, primaryColor);
+}
 
 function isHexColor(value: unknown): value is string {
   return typeof value === 'string' && /^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{3})$/.test(value.trim());
@@ -172,6 +178,7 @@ function logDebug(stage: string, data: unknown) {
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const [primaryColor, setPrimaryColor] = React.useState(DEFAULT_PRIMARY_COLOR);
   const [invertColor, setInvertColor] = React.useState(invertHexColor(DEFAULT_PRIMARY_COLOR));
+  const [chatBackgroundColor, setChatBackgroundColor] = React.useState(DEFAULT_CHAT_BACKGROUND_COLOR);
   const [splashLogoUrl, setSplashLogoUrl] = React.useState<string | null>(null);
   const [getStartedLogoUrl, setGetStartedLogoUrl] = React.useState<string | null>(null);
   const [getStartedBackgroundUrl, setGetStartedBackgroundUrl] = React.useState<string | null>(null);
@@ -257,11 +264,63 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
         payload?.background_image ||
         null;
 
+      let chatBackgroundCandidate: unknown =
+        branding?.chatBackgroundScreenColor ||
+        branding?.chat_background_screen_color ||
+        branding?.chatBackgroundColor ||
+        branding?.chat_background_color ||
+        branding?.chatScreenBackgroundColor ||
+        branding?.chat_screen_background_color ||
+        branding?.chatBackground ||
+        branding?.chat_background ||
+        appConfig?.chatBackgroundScreenColor ||
+        appConfig?.chat_background_screen_color ||
+        appConfig?.chatBackgroundColor ||
+        appConfig?.chat_background_color ||
+        appConfig?.chatScreenBackgroundColor ||
+        appConfig?.chat_screen_background_color ||
+        appConfig?.chatBackground ||
+        appConfig?.chat_background ||
+        payload?.chatBackgroundScreenColor ||
+        payload?.chat_background_screen_color ||
+        payload?.chatBackgroundColor ||
+        payload?.chat_background_color ||
+        payload?.chatScreenBackgroundColor ||
+        payload?.chat_screen_background_color ||
+        payload?.chatBackground ||
+        payload?.chat_background ||
+        deepFindHex(branding, [
+          'chatBackgroundScreenColor',
+          'chat_background_screen_color',
+          'chatBackgroundColor',
+          'chat_background_color',
+          'chatScreenBackgroundColor',
+          'chat_screen_background_color',
+        ]) ||
+        deepFindHex(appConfig, [
+          'chatBackgroundScreenColor',
+          'chat_background_screen_color',
+          'chatBackgroundColor',
+          'chat_background_color',
+          'chatScreenBackgroundColor',
+          'chat_screen_background_color',
+        ]) ||
+        deepFindHex(payload, [
+          'chatBackgroundScreenColor',
+          'chat_background_screen_color',
+          'chatBackgroundColor',
+          'chat_background_color',
+          'chatScreenBackgroundColor',
+          'chat_screen_background_color',
+        ]) ||
+        null;
+
       logDebug('Initial candidates', {
         primary: candidate,
         splash: splashCandidate,
         getStarted: getStartedCandidate,
         getStartedBg: getStartedBgCandidate,
+        chatBackground: chatBackgroundCandidate,
       });
 
       // Only fallback to Supabase if API completely failed OR critical branding is missing
@@ -352,6 +411,38 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
             deepFindString(parsedSettings, ['getStartedBackground', 'background']) ||
             deepFindString(parsedConfig, ['getStartedBackground', 'background']);
 
+          chatBackgroundCandidate = chatBackgroundCandidate ||
+            profileAppConfig.chatBackgroundScreenColor ||
+            profileAppConfig.chat_background_screen_color ||
+            profileAppConfig.chatBackgroundColor ||
+            profileAppConfig.chat_background_color ||
+            profileAppConfig.chatScreenBackgroundColor ||
+            profileAppConfig.chat_screen_background_color ||
+            deepFindHex(parsedColors, [
+              'chatBackgroundScreenColor',
+              'chat_background_screen_color',
+              'chatBackgroundColor',
+              'chat_background_color',
+              'chatScreenBackgroundColor',
+              'chat_screen_background_color',
+            ]) ||
+            deepFindHex(parsedSettings, [
+              'chatBackgroundScreenColor',
+              'chat_background_screen_color',
+              'chatBackgroundColor',
+              'chat_background_color',
+              'chatScreenBackgroundColor',
+              'chat_screen_background_color',
+            ]) ||
+            deepFindHex(parsedConfig, [
+              'chatBackgroundScreenColor',
+              'chat_background_screen_color',
+              'chatBackgroundColor',
+              'chat_background_color',
+              'chatScreenBackgroundColor',
+              'chat_screen_background_color',
+            ]);
+
           updatedAt = updatedAt || profileData.updated_at;
 
           logDebug('After Supabase fallback', {
@@ -359,6 +450,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
             splash: splashCandidate,
             getStarted: getStartedCandidate,
             getStartedBg: getStartedBgCandidate,
+            chatBackground: chatBackgroundCandidate,
           });
         }
       }
@@ -442,9 +534,13 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
       const nextInvert = isHexColor(invertCandidate)
         ? invertCandidate.trim()
         : invertHexColor(nextPrimary);
+      const nextChatBackground = isHexColor(chatBackgroundCandidate)
+        ? chatBackgroundCandidate.trim()
+        : DEFAULT_CHAT_BACKGROUND_COLOR;
 
       setPrimaryColor(nextPrimary);
       setInvertColor(nextInvert);
+      setChatBackgroundColor(nextChatBackground);
 
       // Handle splash logo
       if (typeof splashCandidate === 'string' && splashCandidate.trim().length > 0) {
@@ -482,6 +578,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
       console.error('[ThemeContext] Error refreshing theme:', error);
       setPrimaryColor((prev) => prev || DEFAULT_PRIMARY_COLOR);
       setInvertColor((prev) => prev || invertHexColor(DEFAULT_PRIMARY_COLOR));
+      setChatBackgroundColor((prev) => prev || DEFAULT_CHAT_BACKGROUND_COLOR);
       setSplashLogoUrl((prev) => prev || null);
       setGetStartedLogoUrl((prev) => prev || null);
       setGetStartedBackgroundUrl((prev) => prev || null);
@@ -525,13 +622,14 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     () => ({
       primaryColor,
       invertColor,
+      chatBackgroundColor,
       splashLogoUrl,
       getStartedLogoUrl,
       getStartedBackgroundUrl,
       isThemeLoading,
       refreshTheme,
     }),
-    [invertColor, isThemeLoading, primaryColor, refreshTheme, splashLogoUrl, getStartedLogoUrl, getStartedBackgroundUrl]
+    [chatBackgroundColor, getStartedBackgroundUrl, getStartedLogoUrl, invertColor, isThemeLoading, primaryColor, refreshTheme, splashLogoUrl]
   );
 
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;

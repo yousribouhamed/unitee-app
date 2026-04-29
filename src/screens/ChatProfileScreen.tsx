@@ -18,7 +18,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import Constants from 'expo-constants';
 import { RootStackParamList } from '../navigation';
 import { useLocalization } from '../localization/LocalizationContext';
-import { useTheme } from '../theme/ThemeContext';
+import { replacePrimaryColor, useTheme, withAlpha } from '../theme/ThemeContext';
 
 import { Host, ContextMenu, Button as SwiftUIButton } from '@expo/ui/swift-ui';
 
@@ -96,8 +96,8 @@ export default function ChatProfileScreen() {
 
     const InfoRow: React.FC<InfoRowProps> = ({ icon, label, value }) => (
         <View style={styles.infoRow}>
-            <View style={styles.infoIconContainer}>
-                <SvgXml xml={icon} width={20} height={20} />
+            <View style={[styles.infoIconContainer, { backgroundColor: withAlpha(primaryColor, 0.2) }]}>
+                <SvgXml xml={replacePrimaryColor(icon, primaryColor)} width={20} height={20} />
             </View>
             <View style={styles.infoTextContainer}>
                 <Text style={styles.infoLabel}>{t(label)}</Text>
@@ -109,8 +109,8 @@ export default function ChatProfileScreen() {
     const SharedContentRow: React.FC<SharedContentRowProps> = ({ icon, label, count, onPress }) => (
         <TouchableOpacity style={styles.sharedRow} onPress={onPress} activeOpacity={0.7}>
             <View style={styles.sharedLeft}>
-                <View style={styles.infoIconContainer}>
-                    <SvgXml xml={icon} width={20} height={20} />
+                <View style={[styles.infoIconContainer, { backgroundColor: withAlpha(primaryColor, 0.2) }]}>
+                    <SvgXml xml={replacePrimaryColor(icon, primaryColor)} width={20} height={20} />
                 </View>
                 <Text style={styles.sharedLabel}>{t(label)}</Text>
             </View>
@@ -411,7 +411,7 @@ const styles = StyleSheet.create({
         width: 40,
         height: 40,
         borderRadius: 10,
-        backgroundColor: '#BED7FF',
+        backgroundColor: '#DDE3E8',
         justifyContent: 'center',
         alignItems: 'center',
     },

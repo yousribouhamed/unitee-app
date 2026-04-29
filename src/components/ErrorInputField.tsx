@@ -8,6 +8,7 @@ import {
     TouchableOpacity,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useTheme } from '../theme/ThemeContext';
 
 interface ErrorInputFieldProps extends TextInputProps {
     label: string;
@@ -33,6 +34,7 @@ export default function ErrorInputField({
     ...restProps
 }: ErrorInputFieldProps) {
     const [isFocused, setIsFocused] = useState(false);
+    const { primaryColor } = useTheme();
 
     const hasError = !!error;
 
@@ -49,6 +51,7 @@ export default function ErrorInputField({
                 style={[
                     styles.inputBox,
                     isFocused && !hasError && styles.inputBoxFocused,
+                    isFocused && !hasError && { borderColor: primaryColor },
                     hasError && styles.inputBoxError,
                 ]}
             >
@@ -120,7 +123,7 @@ const styles = StyleSheet.create({
         gap: 8,
     },
     inputBoxFocused: {
-        borderColor: '#3F52FF',
+        borderColor: '#D5DDE2',
         backgroundColor: '#FFFFFF',
     },
     inputBoxError: {

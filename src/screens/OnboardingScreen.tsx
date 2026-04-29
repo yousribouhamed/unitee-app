@@ -87,8 +87,8 @@ export default function OnboardingScreen() {
         setImageError(false);
     }, [getStartedLogoUrl]);
 
-    // Handle initial animation
-    const currentSlide = slides[currentSlideIndex];
+    const safeSlideIndex = Math.min(Math.max(currentSlideIndex, 0), Math.max(0, slides.length - 1));
+    const currentSlide = slides[safeSlideIndex] ?? slides[0];
 
     useEffect(() => {
         animateIn();
@@ -127,15 +127,19 @@ export default function OnboardingScreen() {
     };
 
     const handleNext = () => {
-        if (currentSlideIndex < slides.length - 1) {
+        if (safeSlideIndex < slides.length - 1) {
             animateOut(() => {
-                setCurrentSlideIndex((prev) => prev + 1);
+                setCurrentSlideIndex((prev) => Math.min(prev + 1, slides.length - 1));
                 animateIn();
             });
         } else {
             navigation.replace('Landing');
         }
     };
+
+    if (!currentSlide) {
+        return null;
+    }
 
     const renderTitle = (slide: SlideData) => {
         if (slide.highlightFirst) {
@@ -184,17 +188,18 @@ export default function OnboardingScreen() {
                 colors={['rgba(0,0,0,0)', 'rgba(0,0,0,0.7)']}
                 locations={[0.317, 0.793]}
                 style={StyleSheet.absoluteFillObject}
+                pointerEvents="none"
             />
 
             {/* Progress Bars — all slides up to current are active */}
-            <View style={styles.progressRow}>
+            <View style={styles.progressRow} pointerEvents="none">
                 {slides.map((_, i) => (
                     <View
                         key={i}
                         style={[
                             styles.progressBar,
-                            i <= currentSlideIndex
-                                ? styles.progressBarActive
+                            i <= safeSlideIndex
+                                ? [styles.progressBarActive, { backgroundColor: primaryColor }]
                                 : styles.progressBarInactive,
                         ]}
                     />
@@ -203,6 +208,7 @@ export default function OnboardingScreen() {
 
             {/* Floating Hero (3D calendar / logo / Card Stack) */}
             <Animated.View
+                pointerEvents="none"
                 style={[
                     styles.heroContainer,
                     {
@@ -233,6 +239,7 @@ export default function OnboardingScreen() {
 
             {/* Bottom Content */}
             <Animated.View
+                pointerEvents="box-none"
                 style={[
                     styles.bottomContent,
                     {
@@ -345,6 +352,7 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         paddingHorizontal: 42,
         gap: 16,
+        zIndex: 20,
     },
     titleRow: {
         flexDirection: 'row',
@@ -357,7 +365,7 @@ const styles = StyleSheet.create({
         flexDirection: 'row-reverse',
     },
     highlightBg: {
-        backgroundColor: '#4e6aff',
+        backgroundColor: '#D5DDE2',
         paddingHorizontal: 6,
         paddingVertical: 2,
         borderRadius: 4,
@@ -386,13 +394,14 @@ const styles = StyleSheet.create({
     button: {
         width: width - 48,
         height: 44,
-        backgroundColor: '#4e6aff',
+        backgroundColor: '#D5DDE2',
         borderRadius: 8,
         paddingHorizontal: 12,
         paddingVertical: 12,
         alignItems: 'center',
         justifyContent: 'center',
         marginTop: 8,
+        zIndex: 25,
     },
     buttonText: {
         color: '#FFFFFF',

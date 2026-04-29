@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
     View,
     Text,
@@ -23,6 +23,11 @@ import LogoutBottomSheet from '../components/LogoutBottomSheet';
 import { useTheme, withAlpha } from '../theme/ThemeContext';
 import * as ImagePicker from 'expo-image-picker';
 import { manipulateAsync, SaveFormat } from 'expo-image-manipulator';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useFocusEffect } from '@react-navigation/native';
+import { useAuth } from '../services/AuthContext';
+
+const PREFERRED_CHAPTER_KEY = 'preferred_chapter';
 
 const headerBgImage = require('../../assets/profile/header-bg.png');
 const avatarImage = require('../../assets/profile/avatar.png');
@@ -44,7 +49,7 @@ interface MenuItem {
     route?: string;
 }
 
-const SETTING_ITEMS = [
+const getSettingItems = (preferredChapter: string) => [
     { id: 'personal', title: 'Personal Informations', icon: 'settingUser', hasArrow: true },
     {
         id: '2',
@@ -54,7 +59,7 @@ const SETTING_ITEMS = [
         route: 'Security',
     },
     { id: 'notifications', title: 'Notifications', icon: 'settingBell', hasArrow: true, route: 'Notifications' },
-    { id: 'chapters', title: 'Chapters', icon: 'settingTags', value: 'Dubai Chapter', hasArrow: true, route: 'Chapters' },
+    { id: 'chapters', title: 'Chapters', icon: 'settingTags', value: preferredChapter || undefined, hasArrow: true, route: 'Chapters' },
 ];
 
 const APP_ITEMS = [
@@ -107,13 +112,36 @@ const withPrimary = (xml: string, primaryColor: string) => xml.replace(/#3F52FF/
 
 export default function ProfileScreen() {
     const insets = useSafeAreaInsets();
+    const navigation = useNavigation<StackNavigationProp<RootStackParamList>>();
     const [isEditProfileVisible, setIsEditProfileVisible] = useState(false);
     const [isDeleteAccountVisible, setIsDeleteAccountVisible] = useState(false);
     const [isLogoutVisible, setIsLogoutVisible] = useState(false);
     const [avatarUri, setAvatarUri] = useState<string | null>(null);
+    const [preferredChapterName, setPreferredChapterName] = useState<string>('');
     const { t, language, isRTL } = useLocalization();
     const { primaryColor } = useTheme();
+    const { logout } = useAuth();
     const canUseSwiftUiContextMenu = Platform.OS === 'ios';
+
+    // Load preferred chapter from AsyncStorage when screen gains focus
+    useFocusEffect(
+        useCallback(() => {
+            const loadPreferred = async () => {
+                try {
+                    const stored = await AsyncStorage.getItem(PREFERRED_CHAPTER_KEY);
+                    if (stored) {
+                        const parsed = JSON.parse(stored);
+                        setPreferredChapterName(parsed.name || '');
+                    } else {
+                        setPreferredChapterName('');
+                    }
+                } catch {
+                    setPreferredChapterName('');
+                }
+            };
+            loadPreferred();
+        }, [])
+    );
 
     const compressImage = async (uri: string) => {
         try {
@@ -269,16 +297,16 @@ export default function ProfileScreen() {
                     <View style={styles.section}>
                         <Text style={styles.sectionTitle}>{t('Setting')}</Text>
                         <LinearGradient
-                            colors={['#faf5ff', '#eff6ff']}
+                            colors={['#FFFFFF', '#FFFFFF']}
                             start={{ x: 0, y: 0 }}
                             end={{ x: 1, y: 0 }}
                             style={styles.menuContainerGradient}
                         >
-                            {SETTING_ITEMS.map((item, index) => (
+                            {getSettingItems(preferredChapterName).map((item, index) => (
                                 <MenuItemRowGradient
                                     key={item.id}
                                     item={item}
-                                    isLast={index === SETTING_ITEMS.length - 1}
+                                    isLast={index === getSettingItems(preferredChapterName).length - 1}
                                     primaryColor={primaryColor}
                                 />
                             ))}
@@ -289,7 +317,7 @@ export default function ProfileScreen() {
                     <View style={styles.section}>
                         <Text style={styles.sectionTitle}>{t('App')}</Text>
                         <LinearGradient
-                            colors={['#faf5ff', '#eff6ff']}
+                            colors={['#FFFFFF', '#FFFFFF']}
                             start={{ x: 0, y: 0 }}
                             end={{ x: 1, y: 0 }}
                             style={styles.menuContainerGradient}
@@ -313,7 +341,7 @@ export default function ProfileScreen() {
                             onPress={() => setIsDeleteAccountVisible(true)}
                         >
                             <LinearGradient
-                                colors={['#faf5ff', '#eff6ff']}
+                                colors={['#FFFFFF', '#FFFFFF']}
                                 start={{ x: 0, y: 0 }}
                                 end={{ x: 1, y: 0 }}
                                 style={styles.deleteAccountGradient}
@@ -353,11 +381,19 @@ export default function ProfileScreen() {
                 isVisible={isLogoutVisible}
                 onClose={() => setIsLogoutVisible(false)}
                 onLogout={() => {
-                    // TODO: Implement actual logout logic
-                    console.log('Logout confirmed');
-                    // Example:
-                    // await supabase.auth.signOut();
-                    // navigation.replace('Login');
+                    void (async () => {
+                        try {
+                            await logout();
+                            setIsLogoutVisible(false);
+                            navigation.reset({
+                                index: 0,
+                                routes: [{ name: 'Login' }],
+                            });
+                        } catch (error) {
+                            console.error('Logout failed:', error);
+                            Alert.alert(t('Error'), t('Unable to log out. Please try again.'));
+                        }
+                    })();
                 }}
                 onKeepLoggedIn={() => setIsLogoutVisible(false)}
             />
@@ -366,6 +402,7 @@ export default function ProfileScreen() {
 }
 
 function MenuItemRow({ item, isLast }: { item: MenuItem; isLast: boolean }) {
+    const { primaryColor } = useTheme();
     return (
         <TouchableOpacity
             style={[styles.menuItem, isLast && styles.menuItemLast]}
@@ -373,7 +410,7 @@ function MenuItemRow({ item, isLast }: { item: MenuItem; isLast: boolean }) {
         >
             <View style={styles.menuItemLeft}>
                 <View style={styles.iconWrapper}>
-                    <Ionicons name={item.icon as any} size={20} color="#3F52FF" />
+                    <Ionicons name={item.icon as any} size={20} color={primaryColor} />
                 </View>
                 <Text style={styles.menuItemTitle}>{item.title}</Text>
             </View>
@@ -439,6 +476,7 @@ function MenuItemRowApp({
     primaryColor: string;
 }) {
     const iconSvg = APP_ICON_MAP[item.icon];
+    const navigation = useNavigation<StackNavigationProp<RootStackParamList>>();
     const { t, isRTL, language, setLanguage } = useLocalization();
     const languageValue = language === 'ar' ? t('العربية') : t('English');
     const value = item.id === 'language' ? languageValue : item.value ? t(item.value) : undefined;
@@ -457,6 +495,8 @@ function MenuItemRowApp({
             } catch (error) {
                 console.log('Error requesting review:', error);
             }
+        } else if (item.id === 'privacy') {
+            navigation.navigate('PrivacyPolicy');
         }
     };
 
@@ -547,7 +587,7 @@ const styles = StyleSheet.create({
         borderBottomLeftRadius: 24,
         borderBottomRightRadius: 24,
         overflow: 'hidden',
-        backgroundColor: '#3F52FF', // Fallback
+        backgroundColor: '#CBD5E1', // Fallback
     },
     headerBgImage: {
         ...StyleSheet.absoluteFillObject,

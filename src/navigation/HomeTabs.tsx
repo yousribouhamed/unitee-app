@@ -95,10 +95,10 @@ if (!screensCompat.Tabs && screensCompat.BottomTabs && screensCompat.BottomTabsS
 const { createNativeBottomTabNavigator } = require('@react-navigation/bottom-tabs/unstable') as typeof import('@react-navigation/bottom-tabs/unstable');
 
 type HomeTabsParamList = {
-    HomeTab: undefined;
-    ExploreTab: undefined;
-    ChatTab: undefined;
-    ProfileTab: undefined;
+    HomeTab: { activateSearchAt?: number } | undefined;
+    ExploreTab: { activateSearchAt?: number } | undefined;
+    ChatTab: { activateSearchAt?: number } | undefined;
+    ProfileTab: { activateSearchAt?: number } | undefined;
 };
 
 const Tabs = createNativeBottomTabNavigator<HomeTabsParamList>();
@@ -131,8 +131,6 @@ export default function HomeTabsNavigator() {
                     backgroundColor: 'rgba(255,255,255,0.85)',
                 },
                 tabBarBlurEffect: 'systemMaterial',
-                tabBarControllerMode: 'auto',
-                tabBarMinimizeBehavior: 'onScrollDown',
             }}
         >
             <Tabs.Screen

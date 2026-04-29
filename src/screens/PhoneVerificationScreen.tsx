@@ -15,8 +15,8 @@ import { StackNavigationProp } from '@react-navigation/stack';
 import { RootStackParamList } from '../navigation';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import Toast from '../components/Toast';
 import { useLocalization } from '../localization/LocalizationContext';
+import { useTheme } from '../theme/ThemeContext';
 
 type NavigationProp = StackNavigationProp<RootStackParamList, 'PhoneVerification'>;
 type RoutePropType = RouteProp<RootStackParamList, 'PhoneVerification'>;
@@ -29,6 +29,7 @@ export default function PhoneVerificationScreen() {
     const insets = useSafeAreaInsets();
     const fadeAnim = useRef(new Animated.Value(0)).current;
     const { t, isRTL } = useLocalization();
+    const { primaryColor } = useTheme();
 
     // Get phone number from route params, or use default
     const phoneNumber = route.params?.phoneNumber || '+971 50562272193';
@@ -138,16 +139,6 @@ export default function PhoneVerificationScreen() {
         <Animated.View style={[styles.container, { opacity: fadeAnim }]}>
             <StatusBar style="dark" />
 
-            {/* Error Toast */}
-            {showErrorToast && (
-                <Toast
-                    message={t('Wrong OTP, Please try again')}
-                    type="error"
-                    duration={2000}
-                    onDismiss={() => setShowErrorToast(false)}
-                />
-            )}
-
             <KeyboardAvoidingView
                 style={{ flex: 1 }}
                 behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
@@ -187,6 +178,7 @@ export default function PhoneVerificationScreen() {
                                             isError && styles.otpInputError,
                                             focusedIndex === index && !isError && styles.otpInputFocused,
                                             otp[index] && !isError && styles.otpInputFilled,
+                                            (focusedIndex === index || otp[index]) && !isError && { borderColor: primaryColor },
                                         ]}
                                         value={otp[index] || ''}
                                         onChangeText={(text) => handleOtpChange(text, index)}
@@ -202,11 +194,18 @@ export default function PhoneVerificationScreen() {
                             ))}
                         </View>
 
+                        {showErrorToast && (
+                            <View style={styles.inlineAlert}>
+                                <Ionicons name="alert-circle" size={18} color="#F43F42" />
+                                <Text style={styles.inlineAlertText}>{t('Wrong OTP, Please try again')}</Text>
+                            </View>
+                        )}
+
                         {/* Resend Code Link */}
                         <View style={[styles.resendContainer, isRTL && styles.rowReverse]}>
                             <Text style={styles.resendText}>{t("Didn't receive the code? ")}</Text>
                             <TouchableOpacity onPress={handleResendCode}>
-                                <Text style={styles.resendLink}>{t('Resend Code')}</Text>
+                                <Text style={[styles.resendLink, { color: primaryColor }]}>{t('Resend Code')}</Text>
                             </TouchableOpacity>
                         </View>
                     </View>
@@ -217,6 +216,7 @@ export default function PhoneVerificationScreen() {
                     <TouchableOpacity
                         style={[
                             styles.verifyBtn,
+                            { backgroundColor: primaryColor },
                             (!isOtpComplete || isLoading) && styles.verifyBtnDisabled,
                         ]}
                         onPress={handleVerify}
@@ -332,11 +332,11 @@ const styles = StyleSheet.create({
         textAlign: 'center',
     },
     otpInputFocused: {
-        borderColor: '#3F52FF',
+        borderColor: '#D5DDE2',
         backgroundColor: '#F0F2FF',
     },
     otpInputFilled: {
-        borderColor: '#3F52FF',
+        borderColor: '#D5DDE2',
         backgroundColor: '#FFFFFF',
     },
     otpInputError: {
@@ -344,6 +344,22 @@ const styles = StyleSheet.create({
         borderWidth: 2,
         backgroundColor: '#F9FAFB',
         color: '#F43F42',
+    },
+    inlineAlert: {
+        marginTop: 16,
+        alignSelf: 'center',
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 8,
+        paddingHorizontal: 16,
+        paddingVertical: 10,
+        borderRadius: 12,
+        backgroundColor: '#FEE2E2',
+    },
+    inlineAlertText: {
+        fontSize: 14,
+        fontFamily: 'InstrumentSans_600SemiBold',
+        color: '#111827',
     },
 
     /* ── Resend Code ── */
@@ -365,7 +381,7 @@ const styles = StyleSheet.create({
     resendLink: {
         fontSize: 14,
         fontFamily: 'InstrumentSans_600SemiBold',
-        color: '#3F52FF',
+        color: '#22292F',
         lineHeight: 22,
         textDecorationLine: 'underline',
     },
@@ -374,7 +390,7 @@ const styles = StyleSheet.create({
     verifyBtn: {
         width: '100%',
         height: 44,
-        backgroundColor: '#3F52FF',
+        backgroundColor: '#CBD5E1',
         borderRadius: 8,
         paddingHorizontal: 12,
         paddingVertical: 12,

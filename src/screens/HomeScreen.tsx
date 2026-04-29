@@ -6,30 +6,45 @@ import {
     TouchableOpacity,
     Image,
     ScrollView,
-    TextInput,
     RefreshControl,
     Animated,
     Easing,
-    Dimensions, // Added Dimensions import
+    Dimensions,
     ActivityIndicator,
+    Platform,
+    TextInput,
 } from 'react-native';
 import Constants from 'expo-constants'; // Added Constants import
 import EventDateBadge from '../components/EventDateBadge'; // Added EventDateBadge import
 import { StatusBar } from 'expo-status-bar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
+import { SymbolView } from 'expo-symbols';
 import { SvgXml } from 'react-native-svg';
 import { LinearGradient } from 'expo-linear-gradient';
 import { BlurView } from 'expo-blur';
 import { useNavigation } from '@react-navigation/native';
 import { StackNavigationProp } from '@react-navigation/stack';
+import { BottomTabBarHeightContext } from '@react-navigation/bottom-tabs';
 import { RootStackParamList } from '../navigation';
 import CalendarView from '../components/CalendarView';
-import FilterBottomSheet from '../components/FilterBottomSheet';
+import ProgressiveBlurOverlay from '../components/ProgressiveBlurOverlay';
 import { useLocalization } from '../localization/LocalizationContext';
-import { useTheme, withAlpha } from '../theme/ThemeContext';
+import { replacePrimaryColor, useTheme, withAlpha } from '../theme/ThemeContext';
 
 import { useData } from '../services/DataContext';
+import { fetchTeamLogoFromWebsite } from '../utils/teamLogo';
+
+let LiquidGlassView: any = null;
+let isLiquidGlassSupported = false;
+
+try {
+    const liquidGlass = require('@callstack/liquid-glass');
+    LiquidGlassView = liquidGlass.LiquidGlassView;
+    isLiquidGlassSupported = liquidGlass.isLiquidGlassSupported;
+} catch {
+    // Liquid Glass not available
+}
 
 const HELLO_WORDS = ['Hello', 'Bonjour', 'Hola', 'مرحبا', 'こんにちは'];
 const HELLO_HOLD_MS = 5000;
@@ -90,6 +105,7 @@ interface EventData {
     id: string;
     type: EventCardType;
     chapter: string;
+    league?: string;
     status: string;
     statusType: 'upcoming' | 'live' | 'booked';
     image?: any;
@@ -111,6 +127,127 @@ interface EventData {
     attendees?: number;
     isAttending?: boolean;
     maxSignups?: number;
+}
+
+function HomeHeaderActionGroup({
+    onSearchPress,
+    onBellPress,
+    isRTL,
+}: {
+    onSearchPress: () => void;
+    onBellPress: () => void;
+    isRTL: boolean;
+}) {
+    const canUseLiquidGlass = Platform.OS === 'ios' && isLiquidGlassSupported && LiquidGlassView;
+
+    const groupContent = (
+        <View style={[styles.iconGroupContent, isRTL && styles.rowReverse]}>
+            <TouchableOpacity style={styles.iconGroupButton} activeOpacity={0.75} onPress={onSearchPress}>
+                {Platform.OS === 'ios' ? (
+                    <SymbolView name="magnifyingglass" size={19} type="monochrome" tintColor="#1D2939" />
+                ) : (
+                    <Ionicons name="search" size={20} color="#1D2939" />
+                )}
+            </TouchableOpacity>
+            <View style={styles.iconGroupDivider} />
+            <TouchableOpacity style={styles.iconGroupButton} activeOpacity={0.75} onPress={onBellPress}>
+                {Platform.OS === 'ios' ? (
+                    <SymbolView name="bell" size={19} type="monochrome" tintColor="#1D2939" />
+                ) : (
+                    <Ionicons name="notifications-outline" size={20} color="#1D2939" />
+                )}
+            </TouchableOpacity>
+        </View>
+    );
+
+    if (canUseLiquidGlass) {
+        return (
+            <LiquidGlassView
+                style={styles.iconGroupContainer}
+                effect="regular"
+                interactive
+                colorScheme="light"
+                tintColor="rgba(255,255,255,0.12)"
+            >
+                {groupContent}
+            </LiquidGlassView>
+        );
+    }
+
+    return <View style={[styles.iconGroupContainer, styles.iconGroupFallback]}>{groupContent}</View>;
+}
+
+function HomeViewSwitchGroup({
+    viewMode,
+    onChange,
+    isRTL,
+    primaryColor,
+    compact = false,
+}: {
+    viewMode: 'list' | 'calendar';
+    onChange: (mode: 'list' | 'calendar') => void;
+    isRTL: boolean;
+    primaryColor: string;
+    compact?: boolean;
+}) {
+    const canUseLiquidGlass = Platform.OS === 'ios' && isLiquidGlassSupported && LiquidGlassView;
+    const groupContent = (
+        <View style={[styles.iconGroupContent, isRTL && styles.rowReverse]}>
+            <TouchableOpacity style={styles.iconGroupButton} activeOpacity={0.75} onPress={() => onChange('list')}>
+                {Platform.OS === 'ios' ? (
+                    <SymbolView
+                        name="list.bullet"
+                        size={16}
+                        type="monochrome"
+                        tintColor={viewMode === 'list' ? primaryColor : '#1D2939'}
+                    />
+                ) : (
+                    <Ionicons
+                        name="list"
+                        size={16}
+                        color={viewMode === 'list' ? primaryColor : '#1D2939'}
+                    />
+                )}
+            </TouchableOpacity>
+            <View style={styles.iconGroupDivider} />
+            <TouchableOpacity style={styles.iconGroupButton} activeOpacity={0.75} onPress={() => onChange('calendar')}>
+                {Platform.OS === 'ios' ? (
+                    <SymbolView
+                        name="calendar"
+                        size={16}
+                        type="monochrome"
+                        tintColor={viewMode === 'calendar' ? primaryColor : '#1D2939'}
+                    />
+                ) : (
+                    <Ionicons
+                        name="calendar-outline"
+                        size={16}
+                        color={viewMode === 'calendar' ? primaryColor : '#1D2939'}
+                    />
+                )}
+            </TouchableOpacity>
+        </View>
+    );
+
+    if (canUseLiquidGlass) {
+        return (
+            <LiquidGlassView
+                style={[styles.iconGroupContainer, compact && styles.iconGroupContainerCompact]}
+                effect="regular"
+                interactive
+                colorScheme="light"
+                tintColor="rgba(255,255,255,0.12)"
+            >
+                {groupContent}
+            </LiquidGlassView>
+        );
+    }
+
+    return (
+        <View style={[styles.iconGroupContainer, compact && styles.iconGroupContainerCompact, styles.iconGroupFallback]}>
+            {groupContent}
+        </View>
+    );
 }
 
 /* ── Mock Data ── */
@@ -179,6 +316,7 @@ export default function HomeScreen() {
     const { events, isLoadingEvents, fetchEvents } = useData();
     const { primaryColor, refreshTheme } = useTheme();
     const insets = useSafeAreaInsets();
+    const tabBarHeight = React.useContext(BottomTabBarHeightContext) ?? 0;
     const [isRefreshing, setIsRefreshing] = useState(false);
     const refreshSpin = React.useRef(new Animated.Value(0)).current;
 
@@ -216,14 +354,82 @@ export default function HomeScreen() {
     const { t, isRTL } = useLocalization();
     const [activeTab, setActiveTab] = useState(0);
     const [viewMode, setViewMode] = useState<'list' | 'calendar'>('list');
-    const [filterVisible, setFilterVisible] = useState(false);
     const [tabContainerWidth, setTabContainerWidth] = useState(0);
     const [helloIndex, setHelloIndex] = useState(0);
     const [helloNextIndex, setHelloNextIndex] = useState(1);
     const [helloTransitioning, setHelloTransitioning] = useState(false);
+    const navigation = useNavigation<StackNavigationProp<RootStackParamList>>();
     const tabIndicatorX = React.useRef(new Animated.Value(0)).current;
     const helloTransition = React.useRef(new Animated.Value(0)).current;
-    const tabs = [t('Upcoming'), t('Past Events'), t('My Events')];
+
+    // Search bar state & animation
+    const [isSearchOpen, setIsSearchOpen] = useState(false);
+    const [searchQuery, setSearchQuery] = useState('');
+    const searchAnim = React.useRef(new Animated.Value(0)).current; // 0 = closed, 1 = open
+    const searchInputRef = React.useRef<TextInput>(null);
+
+    const openSearch = React.useCallback(() => {
+        setIsSearchOpen(true);
+        Animated.timing(searchAnim, {
+            toValue: 1,
+            duration: 340,
+            easing: Easing.bezier(0.4, 0, 0.2, 1),
+            useNativeDriver: false, // need layout animation (width)
+        }).start(() => {
+            searchInputRef.current?.focus();
+        });
+    }, [searchAnim]);
+
+    const closeSearch = React.useCallback(() => {
+        searchInputRef.current?.blur();
+        Animated.timing(searchAnim, {
+            toValue: 0,
+            duration: 280,
+            easing: Easing.bezier(0.4, 0, 0.2, 1),
+            useNativeDriver: false,
+        }).start(() => {
+            setIsSearchOpen(false);
+            setSearchQuery('');
+        });
+    }, [searchAnim]);
+
+    // Animated interpolations for search
+    const searchBarWidth = searchAnim.interpolate({
+        inputRange: [0, 1],
+        outputRange: [0, 1], // will use flex
+    });
+    const searchBarOpacity = searchAnim.interpolate({
+        inputRange: [0, 0.3, 1],
+        outputRange: [0, 0.5, 1],
+    });
+    const greetingOpacity = searchAnim.interpolate({
+        inputRange: [0, 0.4],
+        outputRange: [1, 0],
+        extrapolate: 'clamp',
+    });
+    const greetingTranslateX = searchAnim.interpolate({
+        inputRange: [0, 1],
+        outputRange: [0, -40],
+        extrapolate: 'clamp',
+    });
+    const actionGroupOpacity = searchAnim.interpolate({
+        inputRange: [0, 0.3],
+        outputRange: [1, 0],
+        extrapolate: 'clamp',
+    });
+    const closeButtonOpacity = searchAnim.interpolate({
+        inputRange: [0.5, 1],
+        outputRange: [0, 1],
+        extrapolate: 'clamp',
+    });
+    const closeButtonScale = searchAnim.interpolate({
+        inputRange: [0.5, 1],
+        outputRange: [0.6, 1],
+        extrapolate: 'clamp',
+    });
+
+    const tabs = [t('Upcoming'), t('Past'), t('My Events')];
+
     const now = new Date();
     const toLocalDateKey = React.useCallback((date: Date) => {
         const y = date.getFullYear();
@@ -257,6 +463,19 @@ export default function HomeScreen() {
         return root ? { uri: `${root}${value.startsWith('/') ? '' : '/'}${value}` } : eventCommunityImg;
     }, []);
 
+    const getAbsoluteImageUrl = React.useCallback((value?: string) => {
+        if (!value) return undefined;
+        if (value.startsWith('http://') || value.startsWith('https://')) {
+            return value;
+        }
+        const portalBase =
+            process.env.EXPO_PUBLIC_PORTAL_URL ||
+            process.env.REACT_APP_PORTAL_URL ||
+            '';
+        const root = portalBase.replace(/\/api\/?$/, '');
+        return root ? `${root}${value.startsWith('/') ? '' : '/'}${value}` : undefined;
+    }, []);
+
     const mappedEvents = React.useMemo<EventData[]>(() => {
         return events.map((event) => {
             const eventDate = new Date(event.startDate);
@@ -267,11 +486,13 @@ export default function HomeScreen() {
                 ? eventKey < todayKey
                 : !Number.isNaN(eventDate.getTime()) && eventDate < now;
             const dateParts = formatToEventCardDate(event.startDate);
+            const looksLikeMatch = event.eventType === 'match';
 
             return {
                 id: event.id,
-                type: 'image',
+                type: looksLikeMatch ? 'vs' : 'image',
                 chapter: event.chapter || 'Chapter',
+                league: event.league,
                 status: isPast ? 'Booked' : 'Upcoming',
                 statusType: isPast ? 'booked' : 'upcoming',
                 image: getImageSourceFromUrl(event.image),
@@ -288,9 +509,13 @@ export default function HomeScreen() {
                 attendees: event.attendees,
                 isAttending: Boolean(event.isAttending),
                 maxSignups: event.maxSignups,
+                team1Name: event.teamA,
+                team1Logo: getAbsoluteImageUrl(event.teamALogo),
+                team2Name: event.teamB,
+                team2Logo: getAbsoluteImageUrl(event.teamBLogo),
             };
         });
-    }, [events, formatToEventCardDate, getImageSourceFromUrl, now, toLocalDateKey, todayKey]);
+    }, [events, formatToEventCardDate, getAbsoluteImageUrl, getImageSourceFromUrl, now, toLocalDateKey, todayKey]);
 
     const visibleEvents = React.useMemo(() => {
         const sortByNewest = (list: EventData[]) =>
@@ -335,6 +560,22 @@ export default function HomeScreen() {
         }
         return visibleEvents;
     }, [activeTab, mappedEvents, visibleEvents]);
+
+    // Search: filter across all events (title, chapter, location, league)
+    const trimmedQuery = searchQuery.trim().toLowerCase();
+    const searchResults = React.useMemo(() => {
+        if (!trimmedQuery) return [];
+        return mappedEvents.filter((event) => {
+            return (
+                (event.title || '').toLowerCase().includes(trimmedQuery) ||
+                (event.chapter || '').toLowerCase().includes(trimmedQuery) ||
+                (event.location || '').toLowerCase().includes(trimmedQuery) ||
+                (event.league || '').toLowerCase().includes(trimmedQuery) ||
+                (event.team1Name || '').toLowerCase().includes(trimmedQuery) ||
+                (event.team2Name || '').toLowerCase().includes(trimmedQuery)
+            );
+        });
+    }, [trimmedQuery, mappedEvents]);
     const emptyStateTitle =
         activeTab === 1 ? t('No past events') : activeTab === 2 ? t('No events yet') : t('No upcoming events');
     const tabCount = tabs.length;
@@ -392,17 +633,164 @@ export default function HomeScreen() {
     const nextHelloFontFamily = isArabicWord(HELLO_WORDS[helloNextIndex])
         ? 'KOSans_600SemiBold'
         : 'InstrumentSans_600SemiBold';
-
     return (
         <View style={styles.container}>
             <StatusBar style="dark" />
+            <ProgressiveBlurOverlay height={158} blurStrength="low" style={styles.topHeaderOverlay} />
+            <View style={[styles.stickyHeaderRow, { top: insets.top + 16 }, isRTL && styles.rowReverse]}>
+                {/* Greeting - slides out when search opens */}
+                <Animated.View
+                    style={[
+                        styles.greetingTicker,
+                        {
+                            opacity: greetingOpacity,
+                            transform: [{ translateX: greetingTranslateX }],
+                            // Collapse width to 0 when search is open so search bar gets full width
+                            flex: isSearchOpen ? 0 : 1,
+                            overflow: 'hidden',
+                        },
+                    ]}
+                    pointerEvents={isSearchOpen ? 'none' : 'auto'}
+                >
+                    <Animated.Text
+                        style={[
+                            styles.greeting,
+                            styles.greetingSlideText,
+                            { fontFamily: currentHelloFontFamily },
+                            { transform: [{ translateY: currentHelloTranslateY }] },
+                        ]}
+                    >
+                        {HELLO_WORDS[helloIndex]}
+                    </Animated.Text>
+                    <Animated.Text
+                        style={[
+                            styles.greeting,
+                            styles.greetingSlideText,
+                            { fontFamily: nextHelloFontFamily },
+                            {
+                                opacity: helloTransitioning ? 1 : 0,
+                                transform: [{ translateY: nextHelloTranslateY }],
+                            },
+                        ]}
+                    >
+                        {HELLO_WORDS[helloNextIndex]}
+                    </Animated.Text>
+                </Animated.View>
+
+                {/* Search bar - expands when search is open, takes full remaining width */}
+                {isSearchOpen && (
+                    <Animated.View
+                        style={[
+                            styles.searchBarContainer,
+                            {
+                                opacity: searchBarOpacity,
+                                flex: 1,
+                            },
+                        ]}
+                    >
+                        {Platform.OS === 'ios' && isLiquidGlassSupported && LiquidGlassView ? (
+                            <LiquidGlassView
+                                style={styles.searchBarGlass}
+                                effect="regular"
+                                interactive
+                                colorScheme="light"
+                                tintColor="rgba(255,255,255,0.12)"
+                            >
+                                <View style={styles.searchBarInner}>
+                                    {Platform.OS === 'ios' ? (
+                                        <SymbolView name="magnifyingglass" size={17} type="monochrome" tintColor="#8E8E93" />
+                                    ) : (
+                                        <Ionicons name="search" size={17} color="#8E8E93" />
+                                    )}
+                                    <TextInput
+                                        ref={searchInputRef}
+                                        style={styles.searchBarInput}
+                                        placeholder={t('Search events...')}
+                                        placeholderTextColor="#8E8E93"
+                                        value={searchQuery}
+                                        onChangeText={setSearchQuery}
+                                        returnKeyType="search"
+                                        autoCorrect={false}
+                                    />
+                                </View>
+                            </LiquidGlassView>
+                        ) : (
+                            <View style={[styles.searchBarGlass, styles.searchBarFallback]}>
+                                <View style={styles.searchBarInner}>
+                                    <Ionicons name="search" size={17} color="#8E8E93" />
+                                    <TextInput
+                                        ref={searchInputRef}
+                                        style={styles.searchBarInput}
+                                        placeholder={t('Search events...')}
+                                        placeholderTextColor="#8E8E93"
+                                        value={searchQuery}
+                                        onChangeText={setSearchQuery}
+                                        returnKeyType="search"
+                                        autoCorrect={false}
+                                    />
+                                </View>
+                            </View>
+                        )}
+                    </Animated.View>
+                )}
+
+                {/* Action group (Search + Bell) - only rendered when search is closed */}
+                {!isSearchOpen && (
+                    <View style={styles.headerActionShadowWrap}>
+                        <HomeHeaderActionGroup
+                            isRTL={isRTL}
+                            onSearchPress={openSearch}
+                            onBellPress={() => navigation.navigate('Notifications')}
+                        />
+                    </View>
+                )}
+
+                {/* Close button - appears when search is open */}
+                {isSearchOpen && (
+                    <Animated.View
+                        style={[
+                            styles.closeButtonWrap,
+                            {
+                                opacity: closeButtonOpacity,
+                                transform: [{ scale: closeButtonScale }],
+                            },
+                        ]}
+                    >
+                        {Platform.OS === 'ios' && isLiquidGlassSupported && LiquidGlassView ? (
+                            <TouchableOpacity onPress={closeSearch} activeOpacity={0.7}>
+                                <LiquidGlassView
+                                    style={styles.closeButton}
+                                    effect="regular"
+                                    interactive
+                                    colorScheme="light"
+                                    tintColor="rgba(255,255,255,0.12)"
+                                >
+                                    {Platform.OS === 'ios' ? (
+                                        <SymbolView name="xmark" size={16} type="monochrome" tintColor="#1D2939" />
+                                    ) : (
+                                        <Ionicons name="close" size={18} color="#1D2939" />
+                                    )}
+                                </LiquidGlassView>
+                            </TouchableOpacity>
+                        ) : (
+                            <TouchableOpacity
+                                onPress={closeSearch}
+                                activeOpacity={0.7}
+                                style={[styles.closeButton, styles.closeButtonFallback]}
+                            >
+                                <Ionicons name="close" size={18} color="#1D2939" />
+                            </TouchableOpacity>
+                        )}
+                    </Animated.View>
+                )}
+            </View>
 
             {/* Scrollable Content */}
             <ScrollView
                 style={{ flex: 1 }}
                 contentContainerStyle={[
                     styles.scrollContent,
-                    { paddingTop: insets.top + 16, paddingBottom: 24 },
+                    { paddingTop: insets.top + 80, paddingBottom: tabBarHeight + insets.bottom + 120 },
                 ]}
                 showsVerticalScrollIndicator={false}
                 refreshControl={
@@ -421,93 +809,11 @@ export default function HomeScreen() {
                     </View>
                 )}
 
-                {/* ── Header Row ── */}
-                <View style={[styles.headerRow, isRTL && styles.rowReverse]}>
-                    <View style={styles.greetingTicker}>
-                        <Animated.Text
-                            style={[
-                                styles.greeting,
-                                styles.greetingSlideText,
-                                { fontFamily: currentHelloFontFamily },
-                                { transform: [{ translateY: currentHelloTranslateY }] },
-                            ]}
-                        >
-                            {HELLO_WORDS[helloIndex]}
-                        </Animated.Text>
-
-                        <Animated.Text
-                            style={[
-                                styles.greeting,
-                                styles.greetingSlideText,
-                                { fontFamily: nextHelloFontFamily },
-                                {
-                                    opacity: helloTransitioning ? 1 : 0,
-                                    transform: [{ translateY: nextHelloTranslateY }],
-                                },
-                            ]}
-                        >
-                            {HELLO_WORDS[helloNextIndex]}
-                        </Animated.Text>
-                    </View>
-                    <View style={[styles.bellCircle, { backgroundColor: withAlpha(primaryColor, 0.18) }]}>
-                        <Ionicons name="notifications-outline" size={20} color={primaryColor} />
-                    </View>
-                </View>
-
-                {/* ── Search Row ── */}
-                <View style={[styles.searchRow, isRTL && styles.rowReverse]}>
-                    <View style={[styles.searchBar, isRTL && styles.rowReverse]}>
-                        <Ionicons name="search" size={20} color="#859BAB" />
-                        <TextInput
-                            style={styles.searchInput}
-                            placeholder={t('Search Events ..')}
-                            placeholderTextColor="#859BAB"
-                        />
-                        <TouchableOpacity onPress={() => setFilterVisible(true)} activeOpacity={0.7}>
-                            <Ionicons name="options-outline" size={16} color="#859BAB" />
-                        </TouchableOpacity>
-                    </View>
-                    <View style={[styles.buttonGroup, isRTL && styles.rowReverse]}>
-                        <TouchableOpacity
-                            style={[
-                                styles.btnGroupLeft,
-                                viewMode === 'list' && styles.btnGroupActive,
-                                viewMode === 'list' && { borderColor: primaryColor },
-                            ]}
-                            onPress={() => setViewMode('list')}
-                            activeOpacity={0.7}
-                        >
-                            <Ionicons
-                                name="list"
-                                size={24}
-                                color={viewMode === 'list' ? primaryColor : '#22292F'}
-                            />
-                        </TouchableOpacity>
-                        <TouchableOpacity
-                            style={[
-                                styles.btnGroupRight,
-                                viewMode === 'calendar' && styles.btnGroupActive,
-                                viewMode === 'calendar' && { borderColor: primaryColor },
-                                viewMode !== 'calendar' && styles.btnGroupInactive,
-                            ]}
-                            onPress={() => setViewMode('calendar')}
-                            activeOpacity={0.7}
-                        >
-                            <Ionicons
-                                name="calendar-outline"
-                                size={24}
-                                color={viewMode === 'calendar' ? primaryColor : '#22292F'}
-                            />
-                        </TouchableOpacity>
-                    </View>
-                </View>
-
-                {/* ── Conditional View: List or Calendar ── */}
-                {viewMode === 'list' ? (
-                    <>
-                        {/* ── Tab Switcher ── */}
+                {/* ── Tabs + View Switcher ── */}
+                <View style={[styles.tabsAndViewRow, isRTL && styles.rowReverse]}>
+                    <View style={styles.tabsWrap}>
                         <View
-                            style={[styles.tabContainer, isRTL && styles.rowReverse]}
+                            style={[styles.tabContainer, styles.tabContainerBottomNavLike]}
                             onLayout={(event) => setTabContainerWidth(event.nativeEvent.layout.width)}
                         >
                             {tabPillWidth > 0 && (
@@ -515,6 +821,7 @@ export default function HomeScreen() {
                                     pointerEvents="none"
                                     style={[
                                         styles.tabPill,
+                                        styles.tabPillBottomNavLike,
                                         {
                                             width: tabPillWidth,
                                             transform: [{ translateX: tabIndicatorX }],
@@ -529,50 +836,109 @@ export default function HomeScreen() {
                                     onPress={() => setActiveTab(i)}
                                     activeOpacity={0.7}
                                 >
-                                    <Text style={[styles.tabText, activeTab === i && styles.tabTextActive, activeTab === i && { color: primaryColor }]}>
+                                    <Text
+                                        numberOfLines={1}
+                                        adjustsFontSizeToFit
+                                        minimumFontScale={0.85}
+                                        style={[styles.tabText, activeTab === i && styles.tabTextActive, activeTab === i && { color: primaryColor }]}
+                                    >
                                         {tab}
                                     </Text>
                                 </TouchableOpacity>
                             ))}
                         </View>
+                    </View>
+                    <View style={styles.switchGroupWrap}>
+                        <HomeViewSwitchGroup
+                            viewMode={viewMode}
+                            onChange={setViewMode}
+                            isRTL={isRTL}
+                            primaryColor={primaryColor}
+                            compact
+                        />
+                    </View>
+                </View>
 
-                        {/* ── Upcoming Tab Empty State or Event List ── */}
-                        {activeTab === 0 ? (
-                            isLoadingEvents ? (
-                                <EventSkeletonList />
-                            ) : eventsToRender.length === 0 ? (
-                                <UpcomingEmptyState title={emptyStateTitle} />
-                            ) : (
-                                <View style={styles.eventList}>
-                                    {eventsToRender.map((event) => (
-                                        <EventCard key={event.id} event={event} primaryColor={primaryColor} />
-                                    ))}
-                                </View>
-                            )
+                {/* ── Search Results (shown when search is open and query is typed) ── */}
+                {isSearchOpen && trimmedQuery.length > 0 ? (
+                    <>
+                        {/* Results header */}
+                        <View style={styles.searchResultsHeader}>
+                            <Text style={styles.searchResultsCount}>
+                                {searchResults.length === 0
+                                    ? t('No results')
+                                    : searchResults.length === 1
+                                    ? t('1 result')
+                                    : `${searchResults.length} ${t('results')}`}
+                            </Text>
+                            {searchResults.length > 0 && (
+                                <Text style={styles.searchResultsQuery} numberOfLines={1}>
+                                    {t('for')} "{searchQuery.trim()}"
+                                </Text>
+                            )}
+                        </View>
+
+                        {searchResults.length === 0 ? (
+                            /* Search empty state */
+                            <View style={styles.searchEmptyState}>
+                                <SvgXml xml={emptyStateSearchSvg} width={72} height={72} />
+                                <Text style={styles.searchEmptyTitle}>{t('No events found')}</Text>
+                                <Text style={styles.searchEmptySubtitle}>
+                                    {t('Try a different keyword like a chapter name, location, or team')}
+                                </Text>
+                            </View>
                         ) : (
-                            isLoadingEvents ? (
-                                <EventSkeletonList />
-                            ) : eventsToRender.length === 0 ? (
-                                <UpcomingEmptyState title={emptyStateTitle} />
-                            ) : (
-                                <View style={styles.eventList}>
-                                    {eventsToRender.map((event) => (
-                                        <EventCard key={event.id} event={event} primaryColor={primaryColor} />
-                                    ))}
-                                </View>
-                            )
+                            <View style={styles.eventList}>
+                                {searchResults.map((event) => (
+                                    <EventCard key={event.id} event={event} primaryColor={primaryColor} />
+                                ))}
+                            </View>
                         )}
                     </>
+                ) : isSearchOpen && trimmedQuery.length === 0 ? (
+                    /* Search open but no query yet — show subtle prompt */
+                    <View style={styles.searchEmptyState}>
+                        <SvgXml xml={emptyStateSearchSvg} width={72} height={72} />
+                        <Text style={styles.searchEmptyTitle}>{t('Search events')}</Text>
+                        <Text style={styles.searchEmptySubtitle}>
+                            {t('Search by event name, chapter, location or team')}
+                        </Text>
+                    </View>
                 ) : (
-                    <>
-                        {/* ── Calendar View ── */}
+                    /* ── Normal view: List or Calendar ── */
+                    viewMode === 'list' ? (
+                        <>
+                            {activeTab === 0 ? (
+                                isLoadingEvents ? (
+                                    <EventSkeletonList />
+                                ) : eventsToRender.length === 0 ? (
+                                    <UpcomingEmptyState title={emptyStateTitle} />
+                                ) : (
+                                    <View style={styles.eventList}>
+                                        {eventsToRender.map((event) => (
+                                            <EventCard key={event.id} event={event} primaryColor={primaryColor} />
+                                        ))}
+                                    </View>
+                                )
+                            ) : (
+                                isLoadingEvents ? (
+                                    <EventSkeletonList />
+                                ) : eventsToRender.length === 0 ? (
+                                    <UpcomingEmptyState title={emptyStateTitle} />
+                                ) : (
+                                    <View style={styles.eventList}>
+                                        {eventsToRender.map((event) => (
+                                            <EventCard key={event.id} event={event} primaryColor={primaryColor} />
+                                        ))}
+                                    </View>
+                                )
+                            )}
+                        </>
+                    ) : (
                         <CalendarView />
-                    </>
+                    )
                 )}
             </ScrollView>
-
-            {/* ── Filter Bottom Sheet ── */}
-            <FilterBottomSheet visible={filterVisible} onClose={() => setFilterVisible(false)} />
 
         </View>
     );
@@ -584,16 +950,88 @@ export default function HomeScreen() {
 function EventCard({ event, primaryColor }: { event: EventData; primaryColor: string }) {
     const navigation = useNavigation<StackNavigationProp<RootStackParamList>>();
     const { t, isRTL } = useLocalization();
+    const matchTeams = React.useMemo(() => {
+        const normalizedTitle = (event.title || '').replace(/\s+/g, ' ').trim();
+        const parts = normalizedTitle.split(/\s+vs\.?\s+/i);
+        if (parts.length >= 2) {
+            return {
+                teamA: parts[0].trim(),
+                teamB: parts.slice(1).join(' vs ').trim(),
+            };
+        }
+        return {
+            teamA: event.team1Name || 'Team A',
+            teamB: event.team2Name || 'Team B',
+        };
+    }, [event.team1Name, event.team2Name, event.title]);
+    const isMatchCard = event.type === 'vs';
+    const getAbsoluteImageUrl = React.useCallback((value?: string) => {
+        if (!value) return undefined;
+        if (value.startsWith('http://') || value.startsWith('https://')) {
+            return value;
+        }
+        const portalBase =
+            process.env.EXPO_PUBLIC_PORTAL_URL ||
+            process.env.REACT_APP_PORTAL_URL ||
+            '';
+        const root = portalBase.replace(/\/api\/?$/, '');
+        return root ? `${root}${value.startsWith('/') ? '' : '/'}${value}` : undefined;
+    }, []);
+    const team1Name = event.team1Name || matchTeams.teamA;
+    const team2Name = event.team2Name || matchTeams.teamB;
+    const initialTeam1Logo = getAbsoluteImageUrl(event.team1Logo);
+    const initialTeam2Logo = getAbsoluteImageUrl(event.team2Logo);
+    const [resolvedTeam1Logo, setResolvedTeam1Logo] = React.useState<string | undefined>(initialTeam1Logo);
+    const [resolvedTeam2Logo, setResolvedTeam2Logo] = React.useState<string | undefined>(initialTeam2Logo);
+    const [team1LogoFailed, setTeam1LogoFailed] = React.useState(false);
+    const [team2LogoFailed, setTeam2LogoFailed] = React.useState(false);
+
+    React.useEffect(() => {
+        let isMounted = true;
+        if (!isMatchCard) {
+            setResolvedTeam1Logo(undefined);
+            setResolvedTeam2Logo(undefined);
+            return;
+        }
+        const resolve = async () => {
+            const [next1, next2] = await Promise.all([
+                initialTeam1Logo ? Promise.resolve(initialTeam1Logo) : fetchTeamLogoFromWebsite(team1Name),
+                initialTeam2Logo ? Promise.resolve(initialTeam2Logo) : fetchTeamLogoFromWebsite(team2Name),
+            ]);
+            if (!isMounted) return;
+            setResolvedTeam1Logo(next1);
+            setResolvedTeam2Logo(next2);
+        };
+        void resolve();
+        return () => {
+            isMounted = false;
+        };
+    }, [initialTeam1Logo, initialTeam2Logo, isMatchCard, team1Name, team2Name]);
+
+    React.useEffect(() => {
+        setTeam1LogoFailed(false);
+    }, [resolvedTeam1Logo]);
+
+    React.useEffect(() => {
+        setTeam2LogoFailed(false);
+    }, [resolvedTeam2Logo]);
+
+    const safeTeam1Logo = team1LogoFailed ? undefined : resolvedTeam1Logo;
+    const safeTeam2Logo = team2LogoFailed ? undefined : resolvedTeam2Logo;
 
     const handlePress = () => {
-        // Navigate to MatchEvent for match type events
-        if (event.type === 'vs') {
-            navigation.navigate('MatchEvent', {
+        if (isMatchCard) {
+            navigation.navigate('MatchDetail', {
                 id: event.id,
                 title: event.title,
-                teamA: event.team1Name,
-                teamB: event.team2Name,
+                teamA: team1Name,
+                teamB: team2Name,
+                teamALogo: safeTeam1Logo,
+                teamBLogo: safeTeam2Logo,
                 chapter: event.chapter,
+                league: event.league || event.chapter,
+                description: event.description,
+                startDateISO: event.startDateISO,
                 date: event.startDateISO
                     ? new Date(event.startDateISO).toLocaleDateString('en-US', {
                         weekday: 'long',
@@ -674,25 +1112,25 @@ function EventCard({ event, primaryColor }: { event: EventData; primaryColor: st
                     </View>
                     <View style={[styles.vsRow, isRTL && styles.rowReverse]}>
                         <View style={styles.teamCol}>
-                            {event.team1Logo ? (
-                                <Image source={{ uri: event.team1Logo }} style={styles.teamLogo} />
+                            {safeTeam1Logo ? (
+                                <Image source={{ uri: safeTeam1Logo }} style={styles.teamLogo} onError={() => setTeam1LogoFailed(true)} />
                             ) : (
                                 <View style={styles.teamPlaceholder}>
                                     <Ionicons name="square-outline" size={30} color="#859BAB" />
                                 </View>
                             )}
-                            <Text style={styles.teamName}>{event.team1Name ? t(event.team1Name) : ''}</Text>
+                            <Text style={styles.teamName}>{team1Name ? t(team1Name) : ''}</Text>
                         </View>
                         <Text style={styles.vsText}>VS</Text>
                         <View style={styles.teamCol}>
-                            {event.team2Logo ? (
-                                <Image source={{ uri: event.team2Logo }} style={styles.teamLogo} />
+                            {safeTeam2Logo ? (
+                                <Image source={{ uri: safeTeam2Logo }} style={styles.teamLogo} onError={() => setTeam2LogoFailed(true)} />
                             ) : (
                                 <View style={styles.teamPlaceholder}>
                                     <Ionicons name="square-outline" size={30} color="#859BAB" />
                                 </View>
                             )}
-                            <Text style={styles.teamName}>{event.team2Name ? t(event.team2Name) : ''}</Text>
+                            <Text style={styles.teamName}>{team2Name ? t(team2Name) : ''}</Text>
                         </View>
                     </View>
                 </View>
@@ -748,6 +1186,18 @@ function ChapterBadge({ chapter, primaryColor }: { chapter: string; primaryColor
 
 function StatusBadge({ status, statusType }: { status: string; statusType: string }) {
     const { isRTL } = useLocalization();
+    const canUseLiquidGlassBadge = statusType === 'upcoming' && Platform.OS === 'ios' && isLiquidGlassSupported && LiquidGlassView;
+
+    if (canUseLiquidGlassBadge) {
+        return (
+            <LiquidGlassView style={styles.statusBadgeGlass} effect="regular" interactive>
+                <View style={[styles.statusBadge, isRTL && styles.rowReverse]}>
+                    <Text style={styles.statusText}>{status}</Text>
+                </View>
+            </LiquidGlassView>
+        );
+    }
+
     return (
         <BlurView intensity={40} tint="light" style={styles.statusBadgeGlass}>
             <View style={[styles.statusBadge, isRTL && styles.rowReverse]}>
@@ -810,9 +1260,26 @@ const styles = StyleSheet.create({
         flex: 1,
         backgroundColor: '#FFFFFF',
     },
+    topHeaderOverlay: {
+        position: 'absolute',
+        top: 0,
+        left: 0,
+        right: 0,
+        height: 158,
+        zIndex: 8,
+    },
     scrollContent: {
         paddingHorizontal: 16,
         gap: 12,
+    },
+    stickyHeaderRow: {
+        position: 'absolute',
+        left: 16,
+        right: 16,
+        zIndex: 12,
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
     },
 
     /* ── Header ── */
@@ -839,13 +1306,149 @@ const styles = StyleSheet.create({
         left: 0,
         right: 0,
     },
-    bellCircle: {
-        width: 44,
+    headerActionGroup: {
+        width: 98,
         height: 44,
-        borderRadius: 9999,
-        backgroundColor: '#DBEAFF',
+        borderRadius: 22,
+        backgroundColor: 'rgba(255, 255, 255, 0.2)',
+        flexDirection: 'row',
+        alignItems: 'center',
+        overflow: 'hidden',
+    },
+    headerActionGlass: {
+        borderRadius: 22,
+        overflow: 'hidden',
+    },
+    headerActionShadowWrap: {
+        borderRadius: 22,
+        shadowColor: '#000000',
+        shadowOffset: { width: 0, height: 5 },
+        shadowOpacity: 0.08,
+        shadowRadius: 12,
+        elevation: 4,
+    },
+    iconGroupContainer: {
+        width: 98,
+        height: 44,
+        borderRadius: 22,
+        overflow: 'hidden',
+    },
+    iconGroupContainerCompact: {
+        width: 64,
+        height: 36,
+        borderRadius: 18,
+    },
+    iconGroupFallback: {
+        backgroundColor: 'rgba(255, 255, 255, 0.2)',
+    },
+    iconGroupContent: {
+        flex: 1,
+        flexDirection: 'row',
+        alignItems: 'center',
+    },
+    iconGroupButton: {
+        flex: 1,
+        height: '100%',
         alignItems: 'center',
         justifyContent: 'center',
+    },
+    iconGroupDivider: {
+        width: StyleSheet.hairlineWidth,
+        height: 22,
+        backgroundColor: 'rgba(255,255,255,0.45)',
+    },
+    headerActionButton: {
+        width: 44,
+        height: 44,
+        justifyContent: 'center',
+        alignItems: 'center',
+    },
+    headerActionDivider: {
+        width: StyleSheet.hairlineWidth,
+        height: 22,
+        backgroundColor: 'rgba(255,255,255,0.45)',
+    },
+    /* ── Search Results ── */
+    searchResultsHeader: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 4,
+        marginBottom: 12,
+        marginTop: 4,
+    },
+    searchResultsCount: {
+        fontSize: 13,
+        fontFamily: 'InstrumentSans_600SemiBold',
+        color: '#22292F',
+    },
+    searchResultsQuery: {
+        fontSize: 13,
+        fontFamily: 'InstrumentSans_400Regular',
+        color: '#668091',
+        flex: 1,
+    },
+    searchEmptyState: {
+        alignItems: 'center',
+        justifyContent: 'center',
+        paddingTop: 48,
+        paddingHorizontal: 32,
+        gap: 12,
+    },
+    searchEmptyTitle: {
+        fontSize: 17,
+        fontFamily: 'InstrumentSans_600SemiBold',
+        color: '#22292F',
+        textAlign: 'center',
+    },
+    searchEmptySubtitle: {
+        fontSize: 14,
+        fontFamily: 'InstrumentSans_400Regular',
+        color: '#668091',
+        textAlign: 'center',
+        lineHeight: 20,
+    },
+    /* ── Search Bar ── */
+    searchBarContainer: {
+        height: 44,
+        marginRight: 8,
+    },
+    searchBarGlass: {
+        flex: 1,
+        height: 44,
+        borderRadius: 22,
+        overflow: 'hidden',
+    },
+    searchBarFallback: {
+        backgroundColor: 'rgba(240, 240, 240, 0.85)',
+    },
+    searchBarInner: {
+        flex: 1,
+        flexDirection: 'row',
+        alignItems: 'center',
+        paddingHorizontal: 16,
+        gap: 10,
+    },
+    searchBarInput: {
+        flex: 1,
+        fontSize: 16,
+        fontFamily: 'InstrumentSans_500Medium',
+        color: '#1D2939',
+        height: '100%',
+        paddingVertical: 0,
+    },
+    closeButtonWrap: {
+        marginLeft: 0,
+    },
+    closeButton: {
+        width: 44,
+        height: 44,
+        borderRadius: 22,
+        alignItems: 'center',
+        justifyContent: 'center',
+        overflow: 'hidden',
+    },
+    closeButtonFallback: {
+        backgroundColor: 'rgba(240, 240, 240, 0.85)',
     },
     refreshIndicatorWrap: {
         alignItems: 'center',
@@ -856,7 +1459,23 @@ const styles = StyleSheet.create({
     refreshIndicatorText: {
         fontSize: 13,
         fontFamily: 'InstrumentSans_500Medium',
-        color: '#3F52FF',
+        color: '#22292F',
+    },
+    tabsAndViewRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 8,
+        marginBottom: 10,
+        width: '100%',
+    },
+    tabsWrap: {
+        flex: 1,
+        minWidth: 0,
+    },
+    switchGroupWrap: {
+        width: 64,
+        flexShrink: 0,
+        alignItems: 'flex-end',
     },
 
     /* ── Search ── */
@@ -871,60 +1490,64 @@ const styles = StyleSheet.create({
     searchBar: {
         flex: 1,
         height: 36,
-        backgroundColor: '#F9FAFB',
-        borderWidth: 1,
-        borderColor: '#D5DDE2',
+        backgroundColor: '#FFFFFF',
+        borderWidth: 0,
+        borderColor: 'transparent',
         borderRadius: 12,
         flexDirection: 'row',
         alignItems: 'center',
         paddingHorizontal: 8,
         gap: 10,
     },
+    searchLiquidGlass: {
+        flex: 1,
+        borderRadius: 12,
+        overflow: 'hidden',
+    },
+    searchBarLiquid: {
+        backgroundColor: '#FFFFFF',
+        borderColor: 'rgba(255,255,255,0.45)',
+    },
     searchInput: {
         flex: 1,
         fontSize: 14,
         fontFamily: 'InstrumentSans_600SemiBold',
         color: '#22292F',
-        lineHeight: 22,
+        lineHeight: 18,
         padding: 0,
+        paddingVertical: 0,
+        textAlignVertical: 'center',
     },
-    buttonGroup: {
+    viewModeGroup: {
         flexDirection: 'row',
         alignItems: 'center',
-        paddingRight: 1,
-    },
-    btnGroupLeft: {
         height: 36,
-        paddingHorizontal: 12,
+        borderRadius: 18,
+        paddingHorizontal: 1,
         borderWidth: 1,
         borderColor: '#D5DDE2',
-        borderTopLeftRadius: 8,
-        borderBottomLeftRadius: 8,
-        alignItems: 'center',
-        justifyContent: 'center',
-        marginRight: -1,
+        backgroundColor: '#F5F7FA',
     },
-    btnGroupRight: {
+    viewModeButton: {
         height: 36,
-        paddingHorizontal: 12,
-        borderWidth: 1,
-        borderColor: '#D5DDE2',
-        borderTopRightRadius: 8,
-        borderBottomRightRadius: 8,
+        width: 30,
+        borderRadius: 16,
         alignItems: 'center',
         justifyContent: 'center',
     },
-    btnGroupActive: {
-        backgroundColor: '#FFFFFF',
-        borderColor: '#3F52FF',
-        zIndex: 1,
+    viewModeButtonActive: {
+        backgroundColor: 'transparent',
     },
-    btnGroupInactive: {
-        backgroundColor: '#ECEFF2',
+    viewModeDivider: {
+        width: 1,
+        height: 18,
+        backgroundColor: '#D5DDE2',
     },
 
     /* ── Tabs ── */
     tabContainer: {
+        width: '100%',
+        minWidth: 0,
         flexDirection: 'row',
         backgroundColor: '#ECEFF2',
         borderRadius: 8,
@@ -932,34 +1555,69 @@ const styles = StyleSheet.create({
         position: 'relative',
         overflow: 'hidden',
     },
+    tabContainerGlass: {
+        backgroundColor: 'rgba(255,255,255,0.85)',
+        borderWidth: 1,
+        borderColor: 'rgba(213,221,226,0.8)',
+        borderRadius: 12,
+    },
+    tabContainerBottomNavLike: {
+        backgroundColor: 'rgba(255,255,255,0.85)',
+        borderWidth: 1,
+        borderColor: '#D5DDE2',
+        borderRadius: 24,
+        padding: 3,
+    },
     tabPill: {
         position: 'absolute',
         left: 4,
         top: 4,
         bottom: 4,
         borderRadius: 8,
-        backgroundColor: '#FFFFFF',
+        backgroundColor: '#ECEFF2',
         shadowColor: '#000',
         shadowOffset: { width: 0, height: 1 },
         shadowOpacity: 0.05,
         shadowRadius: 2,
         elevation: 1,
     },
+    tabPillGlass: {
+        backgroundColor: 'rgba(255,255,255,0.96)',
+        borderWidth: 1,
+        borderColor: 'rgba(213,221,226,0.95)',
+        shadowOpacity: 0,
+        elevation: 0,
+    },
+    tabPillBottomNavLike: {
+        borderRadius: 20,
+        backgroundColor: '#ECEFF2',
+        borderWidth: 1,
+        borderColor: '#E6EBEF',
+        shadowOpacity: 0,
+        elevation: 0,
+    },
     tab: {
         flex: 1,
         height: 36,
-        borderRadius: 8,
+        borderRadius: 18,
         alignItems: 'center',
         justifyContent: 'center',
         zIndex: 1,
     },
     tabText: {
-        fontSize: 16,
+        fontSize: 14,
         fontFamily: 'InstrumentSans_500Medium',
         color: '#516778',
     },
+    tabTextGlass: {
+        color: '#516778',
+    },
     tabTextActive: {
-        color: '#3F52FF',
+        color: '#22292F',
+    },
+    tabTextActiveGlass: {
+        color: '#22292F',
+        fontFamily: 'InstrumentSans_600SemiBold',
     },
 
     /* ── Event Cards ── */
@@ -990,10 +1648,10 @@ const styles = StyleSheet.create({
         textAlign: 'center',
     },
     card: {
-        backgroundColor: '#ECEFF2',
+        backgroundColor: 'transparent',
         borderRadius: 12,
-        borderWidth: 1,
-        borderColor: '#D5DDE2',
+        borderWidth: 0,
+        borderColor: 'transparent',
         overflow: 'hidden',
     },
     skeletonCard: {
@@ -1034,8 +1692,7 @@ const styles = StyleSheet.create({
     /* Card Image Header */
     cardImageWrapper: {
         aspectRatio: 1584 / 672,
-        borderTopLeftRadius: 12,
-        borderTopRightRadius: 12,
+        borderRadius: 12,
         overflow: 'hidden',
     },
     cardImage: {
@@ -1055,13 +1712,13 @@ const styles = StyleSheet.create({
     /* Card VS Header */
     cardVsWrapper: {
         aspectRatio: 1584 / 672,
-        borderTopLeftRadius: 12,
-        borderTopRightRadius: 12,
+        borderRadius: 12,
         overflow: 'hidden',
-        padding: 10,
-        borderWidth: 1,
-        borderColor: '#D5DDE2',
-        justifyContent: 'space-between',
+        paddingHorizontal: 10,
+        paddingVertical: 20,
+        borderWidth: 0,
+        borderColor: 'transparent',
+        justifyContent: 'center',
         alignItems: 'center',
     },
     vsRow: {
@@ -1069,6 +1726,7 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         justifyContent: 'space-between',
         width: 227,
+        marginTop: 22,
     },
     teamCol: {
         alignItems: 'center',
@@ -1123,7 +1781,7 @@ const styles = StyleSheet.create({
     dateMonth: {
         fontSize: 14,
         fontFamily: 'InstrumentSans_600SemiBold',
-        color: '#3F52FF',
+        color: '#22292F',
         textAlign: 'center',
     },
     cardMeta: {
@@ -1166,7 +1824,7 @@ const styles = StyleSheet.create({
         flexDirection: 'row',
         alignItems: 'center',
         gap: 4,
-        backgroundColor: '#3F52FF',
+        backgroundColor: '#CBD5E1',
         paddingHorizontal: 8,
         paddingVertical: 4,
         borderRadius: 9999,
@@ -1318,12 +1976,19 @@ function SimpleEventCard({ event }: { event: any }) {
     };
 
     const handlePress = () => {
-        // Navigate to MatchEvent for match type events
+        // Navigate to MatchDetail for match type events
         if (event.eventType === 'match') {
-            navigation.navigate('MatchEvent', {
+            navigation.navigate('MatchDetail', {
                 id: event.id,
                 title: event.title,
+                description: event.description,
+                teamA: event.teamA || event.team1Name,
+                teamB: event.teamB || event.team2Name,
+                teamALogo: event.teamALogo || event.team1Logo,
+                teamBLogo: event.teamBLogo || event.team2Logo,
                 chapter: event.chapter,
+                league: event.league || event.chapter,
+                startDateISO: event.startDate,
                 date: formatDate(event.startDate || ''),
                 time: event.time,
                 location: event.location,
@@ -1371,6 +2036,7 @@ function SimpleEventCard({ event }: { event: any }) {
 
 function UpcomingEmptyState({ title }: { title: string }) {
     const { t } = useLocalization();
+    const { primaryColor } = useTheme();
     return (
         <View style={styles.emptyStateContainer}>
             <View style={styles.emptyStateIllustration}>
@@ -1384,7 +2050,7 @@ function UpcomingEmptyState({ title }: { title: string }) {
                 </View>
                 {/* Search Layer */}
                 <View style={styles.emptyStateSearch}>
-                    <SvgXml xml={emptyStateSearchSvg} width={73} height={72} />
+                    <SvgXml xml={replacePrimaryColor(emptyStateSearchSvg, primaryColor)} width={73} height={72} />
                 </View>
             </View>
 

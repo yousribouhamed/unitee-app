@@ -1,5 +1,5 @@
 import React from 'react';
-import { NavigationContainer } from '@react-navigation/native';
+import { NavigationContainer, DefaultTheme } from '@react-navigation/native';
 import { createStackNavigator } from '@react-navigation/stack';
 import SplashScreen from '../screens/SplashScreen';
 import OnboardingScreen from '../screens/OnboardingScreen';
@@ -23,10 +23,10 @@ import ChangePasswordScreen from '../screens/ChangePasswordScreen';
 import NotificationsScreen from '../screens/NotificationsScreen';
 import ChaptersScreen from '../screens/ChaptersScreen';
 import GeneralEventDetailsScreen from '../screens/GeneralEventDetailsScreen';
-import MatchEventScreen from '../screens/MatchEventScreen';
 import ChatDetailScreen from '../screens/ChatDetailScreen';
 import ChatProfileScreen from '../screens/ChatProfileScreen';
 import ChapterDetailScreen from '../screens/ChapterDetailScreen';
+import PrivacyPolicyScreen from '../screens/PrivacyPolicyScreen';
 
 export type RootStackParamList = {
     Splash: undefined;
@@ -42,13 +42,32 @@ export type RootStackParamList = {
     EnableGeoLocation: undefined;
     Welcome: undefined;
     Home: undefined;
-    MatchDetail: undefined;
+    MatchDetail: {
+        id?: string;
+        title?: string;
+        description?: string;
+        teamA?: string;
+        teamB?: string;
+        teamALogo?: string;
+        teamBLogo?: string;
+        chapter?: string;
+        league?: string;
+        startDateISO?: string;
+        date?: string;
+        time?: string;
+        location?: string;
+        image?: any;
+        attendees?: number;
+        maxSignups?: number;
+        isAttending?: boolean;
+    };
     MatchEvent: {
         id?: string;
         title?: string;
         teamA?: string;
         teamB?: string;
         chapter?: string;
+        league?: string;
         date?: string;
         time?: string;
         location?: string;
@@ -81,6 +100,10 @@ export type RootStackParamList = {
         name: string;
         avatarUrl?: string;
         isOnline?: boolean;
+        /** When true the screen runs as an event group chat */
+        isGroup?: boolean;
+        /** Number of members in the group — shown in header instead of "Online" */
+        memberCount?: number;
     };
     ChatProfile: {
         id?: string;
@@ -90,6 +113,7 @@ export type RootStackParamList = {
         userId?: string;
         phone?: string;
     };
+    PrivacyPolicy: undefined;
     ChapterDetail: {
         id: string;
         chapterName: string;
@@ -100,15 +124,26 @@ export type RootStackParamList = {
         eventCount?: number;
         matchCount?: number;
         description?: string;
+        city?: string;
+        country?: string;
     };
 };
 
 const Stack = createStackNavigator<RootStackParamList>();
+const APP_BG = '#FFFFFF';
+const appNavigationTheme = {
+    ...DefaultTheme,
+    colors: {
+        ...DefaultTheme.colors,
+        background: APP_BG,
+        card: APP_BG,
+    },
+};
 
 export default function Navigation() {
     return (
-        <NavigationContainer>
-            <Stack.Navigator screenOptions={{ headerShown: false }}>
+        <NavigationContainer theme={appNavigationTheme}>
+            <Stack.Navigator screenOptions={{ headerShown: false, cardStyle: { backgroundColor: APP_BG } }}>
                 <Stack.Screen name="Splash" component={SplashScreen} />
                 <Stack.Screen name="Onboarding" component={OnboardingScreen} />
                 <Stack.Screen name="Landing" component={LandingScreen} />
@@ -130,10 +165,11 @@ export default function Navigation() {
                 <Stack.Screen name="Notifications" component={NotificationsScreen} />
                 <Stack.Screen name="Chapters" component={ChaptersScreen} />
                 <Stack.Screen name="GeneralEventDetails" component={GeneralEventDetailsScreen} />
-                <Stack.Screen name="MatchEvent" component={MatchEventScreen} />
+                <Stack.Screen name="MatchEvent" component={MatchDetailScreen} />
                 <Stack.Screen name="ChatDetail" component={ChatDetailScreen} />
                 <Stack.Screen name="ChatProfile" component={ChatProfileScreen} />
                 <Stack.Screen name="ChapterDetail" component={ChapterDetailScreen} />
+                <Stack.Screen name="PrivacyPolicy" component={PrivacyPolicyScreen} />
             </Stack.Navigator>
         </NavigationContainer>
     );

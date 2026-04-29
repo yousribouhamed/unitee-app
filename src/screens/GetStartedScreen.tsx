@@ -33,10 +33,22 @@ if (Platform.OS === 'android') {
 
 type NavigationProp = StackNavigationProp<RootStackParamList, 'GetStarted'>;
 
+let LiquidGlassView: any = null;
+let isLiquidGlassSupported = false;
+if (Platform.OS === 'ios') {
+    try {
+        const liquidGlass = require('@callstack/liquid-glass');
+        LiquidGlassView = liquidGlass.LiquidGlassView;
+        isLiquidGlassSupported = liquidGlass.isLiquidGlassSupported;
+    } catch (e) {
+        // Liquid Glass not available
+    }
+}
+
 export default function GetStartedScreen() {
     const navigation = useNavigation<NavigationProp>();
     const insets = useSafeAreaInsets();
-    const { t, isRTL } = useLocalization();
+    const { t, isRTL, language, setLanguage } = useLocalization();
     const { primaryColor } = useTheme();
     const { config } = useAppConfig();
     const [email, setEmail] = useState('');
@@ -92,12 +104,28 @@ export default function GetStartedScreen() {
                         >
                             <Ionicons name="chevron-back" size={16} color="#000" />
                         </TouchableOpacity>
+                        <View style={[styles.languageSwitchWrap, isRTL && styles.languageSwitchWrapRTL]}>
+                            <TouchableOpacity
+                                activeOpacity={0.8}
+                                onPress={() => setLanguage(language === 'en' ? 'ar' : 'en')}
+                            >
+                                {Platform.OS === 'ios' && LiquidGlassView && isLiquidGlassSupported ? (
+                                    <LiquidGlassView style={styles.languageSwitchButton} effect="clear" interactive>
+                                        <Text style={styles.languageSwitchText}>{language === 'ar' ? t('العربية') : t('English')}</Text>
+                                    </LiquidGlassView>
+                                ) : (
+                                    <View style={styles.languageSwitchButtonFallback}>
+                                        <Text style={styles.languageSwitchText}>{language === 'ar' ? t('العربية') : t('English')}</Text>
+                                    </View>
+                                )}
+                            </TouchableOpacity>
+                        </View>
                         <Text style={styles.headerTitle}>{t('Get Started')}</Text>
                     </View>
 
                     {/* ── Stepper (2 steps, step 1 active) ── */}
                     <View style={styles.stepperRow}>
-                        <View style={[styles.stepperDot, styles.stepperActive]} />
+                        <View style={[styles.stepperDot, styles.stepperActive, { backgroundColor: primaryColor }]} />
                         <View style={[styles.stepperDot, styles.stepperDefault]} />
                     </View>
 
@@ -268,6 +296,40 @@ const styles = StyleSheet.create({
         right: 0,
         transform: [{ rotate: '180deg' }],
     },
+    languageSwitchWrap: {
+        position: 'absolute',
+        right: 0,
+        zIndex: 1,
+    },
+    languageSwitchWrapRTL: {
+        right: undefined,
+        left: 0,
+    },
+    languageSwitchButton: {
+        minWidth: 78,
+        height: 34,
+        paddingHorizontal: 12,
+        borderRadius: 17,
+        alignItems: 'center',
+        justifyContent: 'center',
+        overflow: 'hidden',
+    },
+    languageSwitchButtonFallback: {
+        minWidth: 78,
+        height: 34,
+        paddingHorizontal: 12,
+        borderRadius: 17,
+        alignItems: 'center',
+        justifyContent: 'center',
+        backgroundColor: 'rgba(236,239,242,0.8)',
+        borderWidth: 1,
+        borderColor: 'rgba(0,0,0,0.06)',
+    },
+    languageSwitchText: {
+        color: '#1D2939',
+        fontSize: 13,
+        fontFamily: 'InstrumentSans_600SemiBold',
+    },
     headerTitle: {
         fontSize: 18,
         fontFamily: 'InstrumentSans_600SemiBold',
@@ -286,7 +348,7 @@ const styles = StyleSheet.create({
         borderRadius: 100,
     },
     stepperActive: {
-        backgroundColor: '#3F52FF',
+        backgroundColor: '#CBD5E1',
     },
     stepperDefault: {
         backgroundColor: '#D5DDE2',
@@ -303,7 +365,7 @@ const styles = StyleSheet.create({
     /* Password Strength Meter */
     strengthMeterContainer: {
         marginTop: 8,
-        marginBottom: 8,
+        marginBottom: 12,
     },
 
     /* Bottom Buttons */
@@ -313,7 +375,7 @@ const styles = StyleSheet.create({
         marginTop: 20,
     },
     nextBtn: {
-        backgroundColor: '#3F52FF',
+        backgroundColor: '#CBD5E1',
         height: 44,
         borderRadius: 8,
         paddingHorizontal: 12,

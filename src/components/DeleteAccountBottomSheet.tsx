@@ -15,6 +15,7 @@ import {
 } from 'react-native';
 import { SvgXml } from 'react-native-svg';
 import { useLocalization } from '../localization/LocalizationContext';
+import { useTheme } from '../theme/ThemeContext';
 
 const { height: SCREEN_HEIGHT } = Dimensions.get('window');
 
@@ -126,6 +127,7 @@ function useBottomSheetAnimation(visible: boolean, onClose: () => void) {
 
 export default function DeleteAccountBottomSheet({ visible, onClose, onConfirmDelete }: DeleteAccountBottomSheetProps) {
     const { t, isRTL } = useLocalization();
+    const { primaryColor } = useTheme();
     const { translateY, opacity, panResponder } = useBottomSheetAnimation(visible, onClose);
     
     const [selectedItems, setSelectedItems] = useState<string[]>([]);
@@ -183,7 +185,11 @@ export default function DeleteAccountBottomSheet({ visible, onClose, onConfirmDe
                                         const isSelected = selectedItems.includes(item.id);
                                         return (
                                             <TouchableOpacity key={item.id} style={[styles.checkboxRow, isRTL && styles.rowReverse]} onPress={() => toggleItem(item.id)} activeOpacity={0.7}>
-                                                <View style={[styles.checkbox, isSelected && styles.checkboxSelected]}>
+                                                <View style={[
+                                                    styles.checkbox,
+                                                    isSelected && styles.checkboxSelected,
+                                                    isSelected && { backgroundColor: primaryColor, borderColor: primaryColor },
+                                                ]}>
                                                     {isSelected && <SvgXml xml={checkboxCheckedSvg} width={10} height={8} />}
                                                 </View>
                                                 <Text style={styles.checkboxLabel}>{t(item.label)}</Text>
@@ -255,7 +261,7 @@ const styles = StyleSheet.create({
     checkboxRow: { flexDirection: 'row', alignItems: 'center', marginBottom: 24, gap: 12 },
     rowReverse: { flexDirection: 'row-reverse' },
     checkbox: { width: 16, height: 16, borderRadius: 4, borderWidth: 1, borderColor: '#D5DDE2', backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' },
-    checkboxSelected: { backgroundColor: '#3F52FF', borderColor: '#3F52FF' },
+    checkboxSelected: { backgroundColor: '#CBD5E1', borderColor: '#CBD5E1' },
     checkboxLabel: { fontSize: 16, fontFamily: 'InstrumentSans-Medium', color: '#000000', flex: 1 },
     deleteButton: { backgroundColor: '#E22023', borderRadius: 12, paddingVertical: 14, alignItems: 'center', justifyContent: 'center' },
     deleteButtonDisabled: { opacity: 0.5 },

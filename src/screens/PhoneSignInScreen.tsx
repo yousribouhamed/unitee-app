@@ -18,13 +18,14 @@ import { Ionicons } from '@expo/vector-icons';
 import Constants from 'expo-constants';
 import { Host, ContextMenu, Button as SwiftUIButton } from '@expo/ui/swift-ui';
 import { useLocalization } from '../localization/LocalizationContext';
+import { useTheme } from '../theme/ThemeContext';
 
 type NavigationProp = StackNavigationProp<RootStackParamList, 'GetStarted'>;
 
 const COUNTRY_OPTIONS = [
-    { label: 'United Arab Emirates', code: '+971' },
-    { label: 'Saudi Arabia', code: '+966' },
-    { label: 'Qatar', code: '+974' },
+    { label: 'United Arab Emirates', code: '+971', flag: '🇦🇪' },
+    { label: 'Saudi Arabia', code: '+966', flag: '🇸🇦' },
+    { label: 'Qatar', code: '+974', flag: '🇶🇦' },
 ];
 const PHONE_DIGITS = 9;
 
@@ -32,6 +33,7 @@ export default function PhoneSignInScreen() {
     const navigation = useNavigation<NavigationProp>();
     const insets = useSafeAreaInsets();
     const { t, isRTL } = useLocalization();
+    const { primaryColor } = useTheme();
     const [phoneNumber, setPhoneNumber] = useState('');
     const [selectedCountryCode, setSelectedCountryCode] = useState(COUNTRY_OPTIONS[0].code);
     const fadeAnim = useRef(new Animated.Value(0)).current;
@@ -71,8 +73,9 @@ export default function PhoneSignInScreen() {
         navigation.goBack();
     };
 
-    const phonePlaceholder = `${selectedCountryCode} XXXXXXX`;
-    const formattedPhone = phoneNumber ? `${selectedCountryCode} ${phoneNumber}` : phonePlaceholder;
+    const phonePlaceholder = `${selectedCountryCode} 5XXXXXXX`;
+    const selectedCountry = COUNTRY_OPTIONS.find((option) => option.code === selectedCountryCode);
+    const selectedFlag = selectedCountry?.flag ?? '🏳️';
 
     return (
         <Animated.View style={[styles.container, { opacity: fadeAnim }]}>
@@ -97,7 +100,7 @@ export default function PhoneSignInScreen() {
 
                     {/* ── Stepper (Step 1 active, Step 2 inactive) ── */}
                     <View style={styles.stepperRow}>
-                        <View style={[styles.stepperDot, styles.stepperActive]} />
+                        <View style={[styles.stepperDot, styles.stepperActive, { backgroundColor: primaryColor }]} />
                         <View style={[styles.stepperDot, styles.stepperDefault]} />
                     </View>
 
@@ -117,28 +120,24 @@ export default function PhoneSignInScreen() {
                                                 onPress={() => setSelectedCountryCode(option.code)}
                                                 systemImage={selectedCountryCode === option.code ? 'checkmark' : undefined}
                                             >
-                                                {`${t(option.label)} (${option.code})`}
+                                                {`${option.flag} ${t(option.label)} (${option.code})`}
                                             </SwiftUIButton>
                                         ))}
                                     </ContextMenu.Items>
                                     <ContextMenu.Trigger>
                                         <View style={[styles.countryCodeBox, isRTL && styles.rowReverse]}>
-                                            <View style={styles.flagContainer}>
-                                                <Ionicons name="flag" size={24} color="#3F52FF" />
-                                            </View>
+                                            <Text style={styles.flagText}>{selectedFlag}</Text>
                                             <Text style={styles.countryCode}>{selectedCountryCode}</Text>
-                                            <Ionicons name="chevron-down" size={20} color="#859BAB" />
+                                            <Ionicons name="chevron-down" size={20} color="#000000" />
                                         </View>
                                     </ContextMenu.Trigger>
                                 </ContextMenu>
                             </Host>
                         ) : (
                             <View style={[styles.countryCodeBox, isRTL && styles.rowReverse]}>
-                                <View style={styles.flagContainer}>
-                                    <Ionicons name="flag" size={24} color="#3F52FF" />
-                                </View>
+                                <Text style={styles.flagText}>{selectedFlag}</Text>
                                 <Text style={styles.countryCode}>{selectedCountryCode}</Text>
-                                <Ionicons name="chevron-down" size={20} color="#859BAB" />
+                                <Ionicons name="chevron-down" size={20} color="#000000" />
                             </View>
                         )}
 
@@ -155,12 +154,6 @@ export default function PhoneSignInScreen() {
                         />
                     </View>
 
-                    {/* Display formatted phone */}
-                    <View style={[styles.phoneDisplayContainer, isRTL && styles.rowReverse]}>
-                        <Ionicons name="call" size={16} color="#859BAB" />
-                        <Text style={styles.phoneDisplay}>{formattedPhone}</Text>
-                    </View>
-
                     <View style={{ flex: 1 }} />
 
                     {/* ── Buttons Container ── */}
@@ -170,6 +163,7 @@ export default function PhoneSignInScreen() {
                             style={[
                                 styles.button,
                                 styles.primaryButton,
+                                { backgroundColor: primaryColor },
                                 phoneNumber.length !== PHONE_DIGITS && styles.buttonDisabled,
                             ]}
                             onPress={handleNext}
@@ -250,7 +244,7 @@ const styles = StyleSheet.create({
         borderRadius: 9999,
     },
     stepperActive: {
-        backgroundColor: '#3F52FF',
+        backgroundColor: '#CBD5E1',
     },
     stepperDefault: {
         backgroundColor: '#D5DDE2',
@@ -287,16 +281,10 @@ const styles = StyleSheet.create({
         gap: 8,
         paddingHorizontal: 8,
     },
-    flagContainer: {
-        width: 24,
-        height: 24,
-        alignItems: 'center',
-        justifyContent: 'center',
-    },
     countryCode: {
         fontSize: 16,
         fontFamily: 'InstrumentSans_400Regular',
-        color: '#859BAB',
+        color: '#000000',
         flex: 1,
     },
     phoneInput: {
@@ -307,27 +295,20 @@ const styles = StyleSheet.create({
         borderColor: '#D5DDE2',
         borderRadius: 12,
         paddingHorizontal: 12,
-        paddingVertical: 16,
+        paddingVertical: 10,
         fontSize: 16,
         fontFamily: 'InstrumentSans_400Regular',
         color: '#000000',
+        lineHeight: 20,
+        textAlignVertical: 'center',
         flexDirection: 'row',
         alignItems: 'center',
     },
 
     /* ── Phone Display ── */
-    phoneDisplayContainer: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 8,
-        paddingHorizontal: 8,
-        paddingVertical: 12,
-        marginBottom: 48,
-    },
-    phoneDisplay: {
-        fontSize: 16,
-        fontFamily: 'InstrumentSans_400Regular',
-        color: '#859BAB',
+    flagText: {
+        fontSize: 20,
+        lineHeight: 22,
     },
 
     /* ── Buttons Container ── */
@@ -343,7 +324,7 @@ const styles = StyleSheet.create({
         justifyContent: 'center',
     },
     primaryButton: {
-        backgroundColor: '#3F52FF',
+        backgroundColor: '#CBD5E1',
     },
     primaryButtonText: {
         color: '#FFFFFF',

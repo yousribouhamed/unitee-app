@@ -360,6 +360,16 @@ const ar: Record<string, string> = {
   Overview: 'نظرة عامة',
   Slido: 'سلايدو',
   'Book Ticket': 'احجز تذكرة',
+  'Reset Password': 'إعادة تعيين كلمة المرور',
+  'Reset Your Password': 'إعادة تعيين كلمة المرور',
+  "Enter your email and we'll send you\na link to reset your password": 'أدخل بريدك الإلكتروني وسنرسل لك\nرابطًا لإعادة تعيين كلمة المرور',
+  Email: 'البريد الإلكتروني',
+  'Send verification code': 'إرسال رمز التحقق',
+  'Check Your Email': 'تحقق من بريدك الإلكتروني',
+  'Set Your New Password': 'قم بتعيين كلمة المرور الجديدة',
+  'Choose a strong password\nto keep your account secure': 'اختر كلمة مرور قوية\nللحفاظ على أمان حسابك',
+  'New Password': 'كلمة المرور الجديدة',
+  'Your password has been\nsuccessfully reseted': 'تم إعادة تعيين\nكلمة المرور بنجاح',
 };
 
 export function translate(label: string, language: AppLanguage): string {

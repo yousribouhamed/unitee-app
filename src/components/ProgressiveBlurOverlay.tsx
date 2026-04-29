@@ -9,9 +9,14 @@ import { easeGradient } from 'react-native-easing-gradient';
 interface ProgressiveBlurOverlayProps {
   height: number;
   style?: ViewStyle;
+  blurStrength?: 'low' | 'medium' | 'high';
 }
 
-export default function ProgressiveBlurOverlay({ height, style }: ProgressiveBlurOverlayProps) {
+export default function ProgressiveBlurOverlay({
+  height,
+  style,
+  blurStrength = 'medium',
+}: ProgressiveBlurOverlayProps) {
   const composedStyle = StyleSheet.flatten([styles.container, { height }, style]);
   const hasExpoVisualBlur =
     Platform.OS === 'ios' && !!UIManager.getViewManagerConfig?.('ExpoiOSVisualBlur');
@@ -26,11 +31,12 @@ export default function ProgressiveBlurOverlay({ height, style }: ProgressiveBlu
   });
 
   if (hasExpoVisualBlur && !hasNativeMaskedView) {
+    const maxBlurRadius = blurStrength === 'low' ? 8 : blurStrength === 'high' ? 36 : 28;
     return (
       <View style={composedStyle}>
         <IOSVisualBlurView
           direction={BlurViewDirection.BlurredTopClearBottom}
-          maxBlurRadius={36}
+          maxBlurRadius={maxBlurRadius}
           startOffset={0}
           style={StyleSheet.absoluteFillObject}
         />
@@ -46,6 +52,7 @@ export default function ProgressiveBlurOverlay({ height, style }: ProgressiveBlu
   }
 
   if (hasNativeMaskedView) {
+    const blurIntensity = blurStrength === 'low' ? 8 : blurStrength === 'high' ? 30 : 24;
     return (
       <MaskedView
         style={composedStyle}
@@ -62,7 +69,7 @@ export default function ProgressiveBlurOverlay({ height, style }: ProgressiveBlu
         }
       >
         <BlurView
-          intensity={Platform.OS === 'ios' ? 30 : 24}
+          intensity={blurIntensity}
           tint={Platform.OS === 'ios' ? 'systemChromeMaterialDark' : 'dark'}
           style={StyleSheet.absoluteFillObject}
         />

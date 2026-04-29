@@ -15,6 +15,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { manipulateAsync, SaveFormat } from 'expo-image-manipulator';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLocalization } from '../localization/LocalizationContext';
+import { useTheme } from '../theme/ThemeContext';
 
 const { width, height } = Dimensions.get('window');
 
@@ -33,6 +34,7 @@ export default function AvatarUploadModal({
 }: AvatarUploadModalProps) {
     const insets = useSafeAreaInsets();
     const { t, isRTL } = useLocalization();
+    const { primaryColor } = useTheme();
     const [loading, setLoading] = useState(false);
     const [selectedImage, setSelectedImage] = useState<string | null>(currentImage || null);
 
@@ -173,7 +175,7 @@ export default function AvatarUploadModal({
                             disabled={loading}
                         >
                             <View style={styles.optionIconContainer}>
-                                <Ionicons name="camera" size={32} color="#3F52FF" />
+                                <Ionicons name="camera" size={32} color={primaryColor} />
                             </View>
                             <View style={styles.optionTextContainer}>
                                 <Text style={styles.optionTitle}>{t('Take a Photo')}</Text>
@@ -191,7 +193,7 @@ export default function AvatarUploadModal({
                             disabled={loading}
                         >
                             <View style={styles.optionIconContainer}>
-                                <Ionicons name="images" size={32} color="#3F52FF" />
+                                <Ionicons name="images" size={32} color={primaryColor} />
                             </View>
                             <View style={styles.optionTextContainer}>
                                 <Text style={styles.optionTitle}>{t('Choose from Library')}</Text>
@@ -228,8 +230,8 @@ export default function AvatarUploadModal({
                     {/* Loading Indicator */}
                     {loading && (
                         <View style={styles.loadingOverlay}>
-                            <ActivityIndicator size="large" color="#3F52FF" />
-                            <Text style={styles.loadingText}>{t('Processing image...')}</Text>
+                            <ActivityIndicator size="large" color={primaryColor} />
+                            <Text style={[styles.loadingText, { color: primaryColor }]}>{t('Processing image...')}</Text>
                         </View>
                     )}
                 </View>
@@ -237,15 +239,16 @@ export default function AvatarUploadModal({
                 {/* Footer Buttons */}
                 <View style={[styles.footer, isRTL && styles.rowReverse, { paddingBottom: insets.bottom + 20 }]}>
                     <TouchableOpacity
-                        style={styles.cancelButton}
+                        style={[styles.cancelButton, { borderColor: primaryColor }]}
                         onPress={onClose}
                         disabled={loading}
                     >
-                        <Text style={styles.cancelButtonText}>{t('Cancel')}</Text>
+                        <Text style={[styles.cancelButtonText, { color: primaryColor }]}>{t('Cancel')}</Text>
                     </TouchableOpacity>
                     <TouchableOpacity
                         style={[
                             styles.confirmButton,
+                            { backgroundColor: primaryColor },
                             !selectedImage && styles.confirmButtonDisabled,
                         ]}
                         onPress={handleConfirm}
@@ -386,7 +389,7 @@ const styles = StyleSheet.create({
     loadingText: {
         marginTop: 12,
         fontSize: 14,
-        color: '#3F52FF',
+        color: '#22292F',
     },
 
     /* ── Footer ── */
@@ -402,21 +405,21 @@ const styles = StyleSheet.create({
         paddingHorizontal: 20,
         borderRadius: 10,
         borderWidth: 1.5,
-        borderColor: '#3F52FF',
+        borderColor: '#D5DDE2',
         justifyContent: 'center',
         alignItems: 'center',
     },
     cancelButtonText: {
         fontSize: 16,
         fontFamily: 'InstrumentSans_600SemiBold',
-        color: '#3F52FF',
+        color: '#22292F',
     },
     confirmButton: {
         flex: 1,
         paddingVertical: 14,
         paddingHorizontal: 20,
         borderRadius: 10,
-        backgroundColor: '#3F52FF',
+        backgroundColor: '#CBD5E1',
         justifyContent: 'center',
         alignItems: 'center',
     },

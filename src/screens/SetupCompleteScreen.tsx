@@ -15,7 +15,7 @@ import { RootStackParamList } from '../navigation';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SvgXml } from 'react-native-svg';
 import { useLocalization } from '../localization/LocalizationContext';
-import { useTheme } from '../theme/ThemeContext';
+import { replacePrimaryColor, useTheme, withAlpha } from '../theme/ThemeContext';
 
 const { width, height } = Dimensions.get('window');
 
@@ -77,7 +77,7 @@ export default function SetupCompleteScreen() {
 
             {/* ── Background Layer 1: Top Blue Gradient (147°) ── */}
             <LinearGradient
-                colors={['rgba(63, 82, 255, 0)', '#3F52FF']}
+                colors={[withAlpha(primaryColor, 0), primaryColor]}
                 locations={[0.39, 1.0]}
                 start={{ x: 0.25, y: 0 }}
                 end={{ x: 0.75, y: 1 }}
@@ -111,7 +111,7 @@ export default function SetupCompleteScreen() {
                             {/* Bell Icon Circle + Badge */}
                             <View style={styles.iconCircleWrapper}>
                                 <View style={styles.iconCircle}>
-                                    <SvgXml xml={bellIconSvg} width={48} height={48} />
+                                    <SvgXml xml={replacePrimaryColor(bellIconSvg, primaryColor)} width={48} height={48} />
                                 </View>
                                 {/* Red Badge */}
                                 <View style={styles.badge}>
@@ -313,7 +313,7 @@ const styles = StyleSheet.create({
     },
     primaryBtn: {
         height: 48,
-        backgroundColor: '#3F52FF',
+        backgroundColor: '#CBD5E1',
         borderRadius: 8,
         alignItems: 'center',
         justifyContent: 'center',

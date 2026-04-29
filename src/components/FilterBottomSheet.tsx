@@ -16,6 +16,7 @@ import {
 import { SvgXml } from 'react-native-svg';
 import { Ionicons } from '@expo/vector-icons';
 import { useLocalization } from '../localization/LocalizationContext';
+import { useTheme } from '../theme/ThemeContext';
 
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
 
@@ -97,6 +98,7 @@ interface DropdownFieldProps {
 }
 
 function DropdownField({ label, value, placeholder, options, onSelect, isRTL }: DropdownFieldProps) {
+    const { primaryColor } = useTheme();
     const [isOpen, setIsOpen] = useState(false);
     const selectedLabel = value ? options.find((opt) => opt.value === value)?.label ?? placeholder : placeholder;
 
@@ -113,7 +115,7 @@ function DropdownField({ label, value, placeholder, options, onSelect, isRTL }: 
                         {options.map((item) => (
                             <TouchableOpacity key={item.value} style={[styles.dropdownItem, isRTL && styles.rowReverse]} onPress={() => { onSelect(item.value); setIsOpen(false); }}>
                                 <Text style={styles.dropdownItemText}>{item.label}</Text>
-                                {value === item.value && <Ionicons name="checkmark" size={18} color="#3F52FF" />}
+                                {value === item.value && <Ionicons name="checkmark" size={18} color={primaryColor} />}
                             </TouchableOpacity>
                         ))}
                     </View>
@@ -214,6 +216,7 @@ function useBottomSheetAnimation(visible: boolean, onClose: () => void) {
 
 export default function FilterBottomSheet({ visible, onClose }: FilterBottomSheetProps) {
     const { t, isRTL } = useLocalization();
+    const { primaryColor } = useTheme();
     
     const { translateY, opacity, panResponder } = useBottomSheetAnimation(visible, onClose);
     
@@ -271,7 +274,16 @@ export default function FilterBottomSheet({ visible, onClose }: FilterBottomShee
                                 <Text style={styles.filterLabel}>{t('Jobs')}</Text>
                                 <View style={styles.chipsContainer}>
                                     {JOB_ROLES.map((role) => (
-                                        <TouchableOpacity key={role} style={[styles.chip, filters.jobRole === role ? styles.chipActive : styles.chipInactive]} onPress={() => handleJobRoleSelect(role)} activeOpacity={0.7}>
+                                        <TouchableOpacity
+                                            key={role}
+                                            style={[
+                                                styles.chip,
+                                                filters.jobRole === role ? styles.chipActive : styles.chipInactive,
+                                                filters.jobRole === role && { backgroundColor: primaryColor, borderColor: primaryColor },
+                                            ]}
+                                            onPress={() => handleJobRoleSelect(role)}
+                                            activeOpacity={0.7}
+                                        >
                                             <Text style={[styles.chipText, filters.jobRole === role ? styles.chipTextActive : styles.chipTextInactive]}>{role}</Text>
                                         </TouchableOpacity>
                                     ))}
@@ -293,7 +305,7 @@ export default function FilterBottomSheet({ visible, onClose }: FilterBottomShee
                             <TouchableOpacity style={styles.clearButton} onPress={handleClear} activeOpacity={0.7}>
                                 <Text style={styles.clearButtonText}>{t('Clear')}</Text>
                             </TouchableOpacity>
-                            <TouchableOpacity style={styles.showResultsButton} onPress={handleShowResults} activeOpacity={0.8}>
+                            <TouchableOpacity style={[styles.showResultsButton, { backgroundColor: primaryColor }]} onPress={handleShowResults} activeOpacity={0.8}>
                                 <Text style={styles.showResultsText}>{t('Show 20 Results')}</Text>
                             </TouchableOpacity>
                         </View>
@@ -338,7 +350,7 @@ const styles = StyleSheet.create({
     filterLabel: { fontSize: 16, fontFamily: 'InstrumentSans_600SemiBold', color: '#000000', letterSpacing: 0.2 },
     chipsContainer: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
     chip: { paddingHorizontal: 12, paddingVertical: 8, borderRadius: 8, borderWidth: 1, minHeight: 32, justifyContent: 'center', alignItems: 'center' },
-    chipActive: { backgroundColor: '#3F52FF', borderColor: '#3F52FF' },
+    chipActive: { backgroundColor: '#CBD5E1', borderColor: '#CBD5E1' },
     chipInactive: { backgroundColor: '#FFFFFF', borderColor: '#D5DDE2' },
     chipText: { fontSize: 12, fontFamily: 'InstrumentSans_500Medium', lineHeight: 16 },
     chipTextActive: { color: '#FFFFFF' },
@@ -356,6 +368,6 @@ const styles = StyleSheet.create({
     footer: { flexDirection: 'row', gap: 12, width: '100%', marginTop: 8 },
     clearButton: { flex: 1, height: 44, justifyContent: 'center', alignItems: 'center', borderRadius: 8 },
     clearButtonText: { fontSize: 14, fontFamily: 'InstrumentSans_700Bold', color: '#22292F' },
-    showResultsButton: { flex: 1, height: 44, justifyContent: 'center', alignItems: 'center', borderRadius: 8, backgroundColor: '#3F52FF' },
+    showResultsButton: { flex: 1, height: 44, justifyContent: 'center', alignItems: 'center', borderRadius: 8, backgroundColor: '#CBD5E1' },
     showResultsText: { fontSize: 14, fontFamily: 'InstrumentSans_700Bold', color: '#FFFFFF' },
 });

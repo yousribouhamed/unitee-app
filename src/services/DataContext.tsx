@@ -30,11 +30,18 @@ export interface Event {
   endDate: string;
   location: string;
   chapter: string;
+  chapterId?: string;
+  league?: string;
   attendees: number;
   maxSignups?: number;
   eventType?: 'match' | 'general' | string;
   image?: string;
   isAttending?: boolean;
+  teamA?: string;
+  teamB?: string;
+  teamALogo?: string;
+  teamBLogo?: string;
+  dedicatedChatEnabled?: boolean;
 }
 
 export interface Chapter {
@@ -107,6 +114,160 @@ const EVENT_ATTENDANCE_OVERRIDES_KEY = 'event_attendance_overrides_v1';
 // Track recently updated events to prevent fetch from overwriting optimistic updates
 const RECENT_UPDATE_THRESHOLD_MS = 30_000; // 30 seconds
 
+const toSafeNumber = (value: unknown, fallback: number = 0): number => {
+  const parsed = Number(value);
+  if (!Number.isFinite(parsed)) return fallback;
+  return parsed;
+};
+
+const toSafeString = (value: unknown, fallback: string = ''): string => {
+  if (typeof value !== 'string') return fallback;
+  const trimmed = value.trim();
+  return trimmed.length > 0 ? trimmed : fallback;
+};
+
+const pickFirstString = (...values: unknown[]): string | undefined => {
+  for (const value of values) {
+    const safe = toSafeString(value);
+    if (safe) return safe;
+  }
+  return undefined;
+};
+
+const normalizeEventType = (rawEvent: any): Event['eventType'] => {
+  const category = toSafeString(rawEvent?.eventType || rawEvent?.event_category || rawEvent?.category).toLowerCase();
+  const type = toSafeString(rawEvent?.type).toLowerCase();
+
+  if (category.includes('match') || type.includes('match')) return 'match';
+  if (category) return category;
+  return 'general';
+};
+
+const normalizePortalEvent = (rawEvent: any): Event | null => {
+  const id = toSafeString(rawEvent?.id || rawEvent?.event_id);
+  if (!id) return null;
+
+  const startDate = toSafeString(
+    rawEvent?.startDate || rawEvent?.start_date || rawEvent?.event_date || rawEvent?.date || rawEvent?.created_at,
+    new Date().toISOString()
+  );
+  const endDate = toSafeString(rawEvent?.endDate || rawEvent?.end_date || rawEvent?.event_date, startDate);
+
+  const image = toSafeString(rawEvent?.image || rawEvent?.cover_image || rawEvent?.coverImage || '');
+  const teamA = pickFirstString(
+    rawEvent?.teamA,
+    rawEvent?.team_a,
+    rawEvent?.homeTeam,
+    rawEvent?.home_team,
+    rawEvent?.match_details?.homeTeam,
+    rawEvent?.match_details?.home_team,
+    rawEvent?.team1Name,
+    rawEvent?.team_1_name,
+    rawEvent?.team1,
+    rawEvent?.team_1,
+    rawEvent?.teamAName,
+    rawEvent?.team_a_name,
+    rawEvent?.home_team_name,
+    rawEvent?.homeTeamName
+  );
+  const teamB = pickFirstString(
+    rawEvent?.teamB,
+    rawEvent?.team_b,
+    rawEvent?.awayTeam,
+    rawEvent?.away_team,
+    rawEvent?.match_details?.awayTeam,
+    rawEvent?.match_details?.away_team,
+    rawEvent?.team2Name,
+    rawEvent?.team_2_name,
+    rawEvent?.team2,
+    rawEvent?.team_2,
+    rawEvent?.teamBName,
+    rawEvent?.team_b_name,
+    rawEvent?.away_team_name,
+    rawEvent?.awayTeamName
+  );
+  const teamALogo = pickFirstString(
+    rawEvent?.teamALogo,
+    rawEvent?.team_a_logo,
+    rawEvent?.homeTeamLogo,
+    rawEvent?.home_team_logo,
+    rawEvent?.home_logo,
+    rawEvent?.homeLogo,
+    rawEvent?.match_details?.homeTeamLogo,
+    rawEvent?.match_details?.home_team_logo,
+    rawEvent?.match_details?.homeLogo,
+    rawEvent?.match_details?.home_logo,
+    rawEvent?.team1Logo,
+    rawEvent?.team_1_logo,
+    rawEvent?.teamA?.logo,
+    rawEvent?.team_a?.logo,
+    rawEvent?.homeTeam?.logo,
+    rawEvent?.home_team?.logo,
+    rawEvent?.team1?.logo,
+    rawEvent?.team_1?.logo
+  );
+  const teamBLogo = pickFirstString(
+    rawEvent?.teamBLogo,
+    rawEvent?.team_b_logo,
+    rawEvent?.awayTeamLogo,
+    rawEvent?.away_team_logo,
+    rawEvent?.away_logo,
+    rawEvent?.awayLogo,
+    rawEvent?.match_details?.awayTeamLogo,
+    rawEvent?.match_details?.away_team_logo,
+    rawEvent?.match_details?.awayLogo,
+    rawEvent?.match_details?.away_logo,
+    rawEvent?.team2Logo,
+    rawEvent?.team_2_logo,
+    rawEvent?.teamB?.logo,
+    rawEvent?.team_b?.logo,
+    rawEvent?.awayTeam?.logo,
+    rawEvent?.away_team?.logo,
+    rawEvent?.team2?.logo,
+    rawEvent?.team_2?.logo
+  );
+  const normalizedEventType = normalizeEventType(rawEvent);
+  const explicitLeague = toSafeString(
+    rawEvent?.league ||
+    rawEvent?.league_name ||
+    rawEvent?.competition ||
+    rawEvent?.competition_name ||
+    rawEvent?.match_details?.league
+  );
+  const league = normalizedEventType === 'match'
+    ? (explicitLeague || toSafeString(rawEvent?.badge_label))
+    : explicitLeague;
+
+  return {
+    id,
+    title: toSafeString(rawEvent?.title || rawEvent?.name || rawEvent?.event_title, 'Untitled Event'),
+    description: toSafeString(rawEvent?.description),
+    startDate,
+    endDate,
+    location: toSafeString(rawEvent?.location || rawEvent?.venue || rawEvent?.address),
+    chapter: toSafeString(rawEvent?.chapter || rawEvent?.chapter_name || rawEvent?.chapterName, 'Chapter'),
+    chapterId: pickFirstString(rawEvent?.chapter_id, rawEvent?.chapterId, rawEvent?.chapter?.id),
+    league: league || undefined,
+    attendees: Math.max(
+      0,
+      toSafeNumber(rawEvent?.attendees ?? rawEvent?.signups ?? rawEvent?.attendee_count ?? rawEvent?.total_signups)
+    ),
+    maxSignups: Math.max(0, toSafeNumber(rawEvent?.maxSignups ?? rawEvent?.max_signups, 0)) || undefined,
+    eventType: normalizedEventType,
+    image: image || undefined,
+    isAttending: Boolean(rawEvent?.isAttending ?? rawEvent?.is_attending ?? rawEvent?.attending),
+    teamA,
+    teamB,
+    teamALogo,
+    teamBLogo,
+    dedicatedChatEnabled: Boolean(
+      rawEvent?.dedicatedChatEnabled ??
+      rawEvent?.dedicated_chat_enabled ??
+      rawEvent?.match_details?.dedicatedChatEnabled
+    ),
+  };
+};
+
 export function DataProvider({ children }: DataProviderProps) {
   // Announcements
   const [announcements, setAnnouncements] = useState<Announcement[]>([]);
@@ -125,6 +286,7 @@ export function DataProvider({ children }: DataProviderProps) {
   
   // Track chapters subscription
   const chaptersSubscriptionRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
+  const activitiesSubscriptionRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
 
   // Chapters
   const [chapters, setChapters] = useState<Chapter[]>([]);
@@ -201,7 +363,10 @@ export function DataProvider({ children }: DataProviderProps) {
       });
 
       if (response.success && response.data) {
-        const incoming = response.data as Event[];
+        const normalizedData = Array.isArray(response.data) ? response.data : [];
+        const incoming = normalizedData
+          .map((rawEvent) => normalizePortalEvent(rawEvent))
+          .filter((event): event is Event => event !== null);
         const now = Date.now();
 
         setEvents((prevEvents) => {
@@ -415,10 +580,10 @@ export function DataProvider({ children }: DataProviderProps) {
             if (payload.new.visible !== false) {
               const newChapter: Chapter = {
                 id: payload.new.id,
-                chapterName: payload.new.chapter_name || '',
+                chapterName: payload.new.chapter_name || payload.new.name || '',
                 description: payload.new.description || '',
-                memberCount: payload.new.team_member_count ?? payload.new.team_members ?? payload.new.member_count ?? payload.new.members ?? 0,
-                teamMemberCount: payload.new.team_member_count ?? payload.new.team_members ?? 0,
+                memberCount: payload.new.team_member_count ?? payload.new.team_members ?? payload.new.member_count ?? payload.new.members ?? payload.new.team ?? 0,
+                teamMemberCount: payload.new.team_member_count ?? payload.new.team_members ?? payload.new.team ?? 0,
                 eventCount: payload.new.event_count ?? payload.new.events ?? 0,
                 followerCount: payload.new.follower_count ?? 0,
                 matchCount: payload.new.match_count ?? 0,
@@ -444,10 +609,10 @@ export function DataProvider({ children }: DataProviderProps) {
                 if (c.id !== payload.new.id) return c;
                 return {
                   ...c,
-                  chapterName: payload.new.chapter_name || c.chapterName,
+                  chapterName: payload.new.chapter_name || payload.new.name || c.chapterName,
                   description: payload.new.description || c.description,
-                  memberCount: payload.new.team_member_count ?? payload.new.team_members ?? payload.new.member_count ?? c.memberCount ?? 0,
-                  teamMemberCount: payload.new.team_member_count ?? payload.new.team_members ?? c.teamMemberCount ?? 0,
+                  memberCount: payload.new.team_member_count ?? payload.new.team_members ?? payload.new.member_count ?? payload.new.members ?? payload.new.team ?? c.memberCount ?? 0,
+                  teamMemberCount: payload.new.team_member_count ?? payload.new.team_members ?? payload.new.team ?? c.teamMemberCount ?? 0,
                   eventCount: payload.new.event_count ?? payload.new.events ?? c.eventCount ?? 0,
                   followerCount: payload.new.follower_count ?? c.followerCount ?? 0,
                   matchCount: payload.new.match_count ?? c.matchCount ?? 0,
@@ -484,6 +649,32 @@ export function DataProvider({ children }: DataProviderProps) {
 
     // Subscribe to real-time chapter updates
     const unsubscribeChapters = subscribeToChapters();
+    
+    // Subscribe to events/matches changes so chapter activity counts stay in sync
+    if (activitiesSubscriptionRef.current) {
+      supabase.removeChannel(activitiesSubscriptionRef.current);
+    }
+
+    const activitySubscription = supabase
+      .channel('data-context-activities')
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'events' },
+        () => {
+          void fetchEvents();
+          void fetchChapters();
+        }
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'matches' },
+        () => {
+          void fetchChapters();
+        }
+      )
+      .subscribe();
+
+    activitiesSubscriptionRef.current = activitySubscription;
 
     // Poll every 5 minutes as fallback.
     const interval = setInterval(() => {
@@ -494,6 +685,10 @@ export function DataProvider({ children }: DataProviderProps) {
     return () => {
       clearInterval(interval);
       unsubscribeChapters();
+      if (activitiesSubscriptionRef.current) {
+        supabase.removeChannel(activitiesSubscriptionRef.current);
+        activitiesSubscriptionRef.current = null;
+      }
     };
   }, [fetchEvents, fetchChapters, subscribeToChapters]);
 

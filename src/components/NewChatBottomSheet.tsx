@@ -21,8 +21,20 @@ import { useTheme } from '../theme/ThemeContext';
 const { height: SCREEN_HEIGHT } = Dimensions.get('window');
 
 const closeIconSvg = `<svg viewBox="0 0 10 10" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M8.75 0.75L0.75 8.75M0.75 0.75L8.75 8.75" stroke="#668091" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
-const searchIconSvg = `<svg width="20" height="20" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M17.5 17.5L13.875 13.875M15.8333 9.16667C15.8333 12.8486 12.8486 15.8333 9.16667 15.8333C5.48477 15.8333 2.5 12.8486 2.5 9.16667C2.5 5.48477 5.48477 2.5 9.16667 2.5C12.8486 2.5 15.8333 5.48477 15.8333 9.16667Z" stroke="#859BAB" stroke-width="1.875" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
-const chatDotsIconSvg = `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M8 12H8.01M12 12H12.01M16 12H16.01M21 12C21 16.4183 16.9706 20 12 20C10.4607 20 9.01172 19.6566 7.74467 19.0511L3 20L4.39499 15.98C3.51156 14.8375 3 13.4779 3 12C3 7.58172 7.02944 4 12 4C16.9706 4 21 7.58172 21 12Z" stroke="#668091" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+const searchIconSvg = `<svg width="20" height="20" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M17.5 17.5L13.875 13.875M15.8333 9.16667C15.8333 12.8486 12.8486 15.8333 9.16667 15.8333C5.48477 15.8333 2.5 12.8486 2.5 9.16667C2.5 5.48477 5.48477 2.5 9.16667 2.5C12.8486 2.5 15.8333 5.48477 15.8333 9.16667Z" stroke="#859BAB" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+const chevronRightSvg = `<svg width="6" height="10" viewBox="0 0 6 10" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M1 9L5 5L1 1" stroke="#859BAB" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+
+let LiquidGlassView: any = null;
+let isLiquidGlassSupported = false;
+if (Platform.OS === 'ios') {
+    try {
+        const liquidGlass = require('@callstack/liquid-glass');
+        LiquidGlassView = liquidGlass.LiquidGlassView;
+        isLiquidGlassSupported = liquidGlass.isLiquidGlassSupported;
+    } catch {
+        // Liquid Glass not available
+    }
+}
 
 interface NewChatBottomSheetProps {
     visible: boolean;
@@ -136,6 +148,7 @@ function useBottomSheetAnimation(visible: boolean, onClose: () => void) {
 export default function NewChatBottomSheet({ visible, onClose, onStartChat }: NewChatBottomSheetProps) {
     const { t, isRTL } = useLocalization();
     const { primaryColor } = useTheme();
+    const canUseLiquidGlassInput = Platform.OS === 'ios' && isLiquidGlassSupported && LiquidGlassView;
     const { translateY, opacity, panResponder } = useBottomSheetAnimation(visible, onClose);
     
     const [searchQuery, setSearchQuery] = useState('');
@@ -177,10 +190,19 @@ export default function NewChatBottomSheet({ visible, onClose, onStartChat }: Ne
 
                         <View style={styles.searchSection}>
                             <Text style={styles.toLabel}>{t('to')}</Text>
-                            <View style={styles.searchInputContainer}>
-                                <SvgXml xml={searchIconSvg} width={20} height={20} />
-                                <TextInput style={styles.searchInput} placeholder={t('Search Members ..')} placeholderTextColor="#859BAB" value={searchQuery} onChangeText={setSearchQuery} />
-                            </View>
+                            {canUseLiquidGlassInput ? (
+                                <LiquidGlassView style={styles.searchInputGlass} effect="regular" interactive>
+                                    <View style={[styles.searchInputContainer, styles.searchInputContainerLiquid]}>
+                                        <SvgXml xml={searchIconSvg} width={20} height={20} />
+                                        <TextInput style={styles.searchInput} placeholder={t('Search Members ..')} placeholderTextColor="#859BAB" value={searchQuery} onChangeText={setSearchQuery} />
+                                    </View>
+                                </LiquidGlassView>
+                            ) : (
+                                <View style={styles.searchInputContainer}>
+                                    <SvgXml xml={searchIconSvg} width={20} height={20} />
+                                    <TextInput style={styles.searchInput} placeholder={t('Search Members ..')} placeholderTextColor="#859BAB" value={searchQuery} onChangeText={setSearchQuery} />
+                                </View>
+                            )}
                         </View>
 
                         <ScrollView style={styles.scrollContent} contentContainerStyle={styles.scrollContentContainer} showsVerticalScrollIndicator={false}>
@@ -193,7 +215,7 @@ export default function NewChatBottomSheet({ visible, onClose, onStartChat }: Ne
                                                 <Image source={{ uri: member.avatar }} style={styles.memberAvatar} />
                                                 <Text style={styles.memberName}>{member.name}</Text>
                                             </View>
-                                            <SvgXml xml={chatDotsIconSvg} width={24} height={24} />
+                                            <SvgXml xml={chevronRightSvg} width={6} height={10} style={isRTL && { transform: [{ rotate: '180deg' }] }} />
                                         </TouchableOpacity>
                                     ))}
                                 </View>
@@ -239,7 +261,9 @@ const styles = StyleSheet.create({
     closeButton: { width: 34, height: 34, borderRadius: 9999, backgroundColor: '#ECEFF2', justifyContent: 'center', alignItems: 'center' },
     searchSection: { flexDirection: 'row', alignItems: 'center', gap: 12 },
     toLabel: { fontSize: 18, fontFamily: 'InstrumentSans_600SemiBold', color: '#000000' },
-    searchInputContainer: { flex: 1, flexDirection: 'row', alignItems: 'center', backgroundColor: '#F9FAFB', borderWidth: 1, borderColor: '#D5DDE2', borderRadius: 12, paddingHorizontal: 12, height: 44, gap: 12 },
+    searchInputGlass: { flex: 1, borderRadius: 12, overflow: 'hidden' },
+    searchInputContainer: { flex: 1, flexDirection: 'row', alignItems: 'center', backgroundColor: '#F5F5F0', borderWidth: 1, borderColor: '#D5DDE2', borderRadius: 12, paddingHorizontal: 12, height: 44, gap: 12 },
+    searchInputContainerLiquid: { backgroundColor: '#F5F5F0', borderColor: 'rgba(255,255,255,0.45)' },
     searchInput: { flex: 1, fontSize: 14, fontFamily: 'InstrumentSans_600SemiBold', color: '#000000', height: '100%' },
     scrollContent: { flex: 1 },
     scrollContentContainer: { gap: 12, paddingBottom: 8 },

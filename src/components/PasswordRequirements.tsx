@@ -64,7 +64,8 @@ export default function PasswordRequirements({ password, isVisible = true }: Pas
 const styles = StyleSheet.create({
     container: {
         gap: 12,
-        marginVertical: 16,
+        marginTop: 0,
+        marginBottom: 16,
     },
     title: {
         fontSize: 14,
@@ -73,7 +74,7 @@ const styles = StyleSheet.create({
         lineHeight: 22,
     },
     requirementsList: {
-        gap: 8,
+        gap: 4,
     },
     requirementItem: {
         flexDirection: 'row',
@@ -88,11 +89,11 @@ const styles = StyleSheet.create({
         height: 16,
     },
     requirementText: {
-        fontSize: 12,
+        fontSize: 14,
         fontFamily: 'InstrumentSans_500Medium',
         color: '#668091',
         letterSpacing: -0.25,
-        lineHeight: 20,
+        lineHeight: 18,
     },
     requirementTextMet: {
         color: '#10A949',

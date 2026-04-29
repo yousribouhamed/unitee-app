@@ -35,9 +35,10 @@ export interface Announcement {
 
 export interface Chapter {
   id: string;
-  name: string;
+  chapterName: string;
   description: string;
   memberCount: number;
+  eventCount?: number;
   image?: string;
 }
 
@@ -131,9 +132,9 @@ export function SupabaseDataProvider({ children }: SupabaseDataProviderProps) {
   // Transform Supabase chapter to Chapter interface
   const transformChapter = (dbChapter: any): Chapter => ({
     id: dbChapter.id,
-    chapterName: dbChapter.chapter_name || '',
+    chapterName: dbChapter.chapter_name || dbChapter.name || '',
     description: dbChapter.description || '',
-    memberCount: dbChapter.team_member_count ?? dbChapter.team_members ?? dbChapter.member_count ?? dbChapter.members ?? 0,
+    memberCount: dbChapter.team_member_count ?? dbChapter.team_members ?? dbChapter.member_count ?? dbChapter.members ?? dbChapter.team ?? 0,
     eventCount: 0,
     image: dbChapter.cover_image || dbChapter.image || dbChapter.image_url || '',
   });
@@ -278,9 +279,9 @@ export function SupabaseDataProvider({ children }: SupabaseDataProviderProps) {
 
       const transformed = filteredChapters.map((c: any) => ({
         id: c.id,
-        chapterName: c.chapter_name || '',
+        chapterName: c.chapter_name || c.name || '',
         description: c.description || '',
-        memberCount: c.team_member_count ?? c.team_members ?? c.member_count ?? c.members ?? 0,
+        memberCount: c.team_member_count ?? c.team_members ?? c.member_count ?? c.members ?? c.team ?? 0,
         eventCount: 0,
         image: c.cover_image || c.image || c.image_url || '',
         isMain: Boolean(c.is_main ?? c.isMain ?? false),

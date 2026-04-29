@@ -5,6 +5,7 @@ import { SvgXml } from 'react-native-svg';
 import { Chapter } from '../services/DataContext';
 import { apiService } from '../services/api';
 import ActivitiesList from './ActivitiesList';
+import { replacePrimaryColor, useTheme } from '../theme/ThemeContext';
 
 /* ── SVG Icons ── */
 const locationIconSvg = `<svg width="12" height="12" viewBox="0 0 12 12" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M6 6.5C6.82843 6.5 7.5 5.82843 7.5 5C7.5 4.17157 6.82843 3.5 6 3.5C5.17157 3.5 4.5 4.17157 4.5 5C4.5 5.82843 5.17157 6.5 6 6.5Z" stroke="white" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/><path d="M10 5C10 8.5 6 11.5 6 11.5C6 11.5 2 8.5 2 5C2 2.79086 3.79086 1 6 1C8.20914 1 10 2.79086 10 5Z" stroke="white" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
@@ -53,27 +54,28 @@ const formatNumber = (num: number): string => {
     return num.toString();
 };
 
-// Mock activities - in real app, this would come from the chapter data
-const MOCK_ACTIVITIES: Activity[] = [
-    { id: '1', title: 'Networking Night', date: 'Mar 5', type: 'Event' },
-    { id: '2', title: 'Dubai Tech Summit 2026', date: 'Mar 15', type: 'Event' },
-    { id: '3', title: 'Al Ahli vs Al Wasl', date: 'Feb 28', type: 'Match' },
-    { id: '4', title: 'Community Meetup: AI Workshop', date: 'Feb 20', type: 'Event' },
-];
+const formatActivitiesLabel = (count: number): string =>
+    count === 1 ? 'Show 1 Activity' : `Show ${count} Activities`;
 
-const Badge = ({ iconXml, text, active }: { iconXml: string; text: string; active?: boolean }) => (
-    <View style={[styles.badge, active && styles.badgeActive]}>
+const Badge = ({ iconXml, text, active, primaryColor }: { iconXml: string; text: string; active?: boolean; primaryColor: string }) => (
+    <View style={[styles.badge, active && styles.badgeActive, active && { backgroundColor: primaryColor, borderColor: primaryColor }]}>
         <SvgXml xml={iconXml} width={12} height={12} />
         <Text style={[styles.badgeText, active && styles.badgeTextActive]}>{text}</Text>
     </View>
 );
 
 export default function ChapterCard({ chapter, onPress, style, activities }: ChapterCardProps) {
+    const { primaryColor } = useTheme();
     const [isExpanded, setIsExpanded] = useState(false);
     const [isLiked, setIsLiked] = useState(false);
     const [followerCount, setFollowerCount] = useState(chapter.followerCount || 0);
     const [rotateAnimation] = useState(new Animated.Value(0));
     const scaleAnim = useRef(new Animated.Value(1)).current;
+
+    // Sync follower count when chapter prop changes
+    useEffect(() => {
+        setFollowerCount(chapter.followerCount || 0);
+    }, [chapter.followerCount]);
 
     // Check if user has liked this chapter on mount
     useEffect(() => {
@@ -140,10 +142,13 @@ export default function ChapterCard({ chapter, onPress, style, activities }: Cha
 
     const displayName = chapter.chapterName || '';
 
-    // Use provided activities or fallback to mock
-    const chapterActivities = activities || MOCK_ACTIVITIES;
+    // Activities count should come from linked events + matches from backend
+    const chapterActivities = activities || [];
+    const linkedActivitiesCount = Math.max(0, eventCount + matchCount, chapterActivities.length);
 
     const toggleExpand = () => {
+        if (linkedActivitiesCount <= 0) return;
+
         const toValue = isExpanded ? 0 : 1;
 
         Animated.timing(rotateAnimation, {
@@ -197,10 +202,10 @@ export default function ChapterCard({ chapter, onPress, style, activities }: Cha
 
                     {/* Badges Row */}
                     <View style={styles.badgesRow}>
-                        <Badge iconXml={userIconWhiteSvg} text={`${memberCount} Members`} active />
-                        <Badge iconXml={starIconSvg} text={`${displayFollowerCount} Followers`} />
-                        <Badge iconXml={calendarIconSvg} text={`${eventCount} Events`} />
-                        <Badge iconXml={leafIconSvg} text={`${matchCount} Matches`} />
+                        <Badge iconXml={userIconWhiteSvg} text={`${memberCount} Members`} active primaryColor={primaryColor} />
+                        <Badge iconXml={starIconSvg} text={`${displayFollowerCount} Followers`} primaryColor={primaryColor} />
+                        <Badge iconXml={calendarIconSvg} text={`${eventCount} Events`} primaryColor={primaryColor} />
+                        <Badge iconXml={leafIconSvg} text={`${matchCount} Matches`} primaryColor={primaryColor} />
                     </View>
 
                     {/* Description */}
@@ -211,19 +216,30 @@ export default function ChapterCard({ chapter, onPress, style, activities }: Cha
             </TouchableOpacity>
 
             {/* Footer Action */}
-            <TouchableOpacity style={styles.footer} activeOpacity={0.7} onPress={toggleExpand}>
+            <TouchableOpacity
+                style={styles.footer}
+                activeOpacity={linkedActivitiesCount > 0 ? 0.7 : 1}
+                onPress={toggleExpand}
+                disabled={linkedActivitiesCount <= 0}
+            >
                 <View style={styles.footerContent}>
-                    <Text style={styles.footerText}>
-                        {isExpanded ? 'Hide Activities' : `View ${chapterActivities.length} Activities`}
+                    <Text style={[styles.footerText, { color: primaryColor }]}>
+                        {isExpanded
+                            ? 'Hide Activities'
+                            : linkedActivitiesCount > 0
+                                ? formatActivitiesLabel(linkedActivitiesCount)
+                                : 'No Activities yet'}
                     </Text>
-                    <Animated.View style={{ transform: [{ rotate: spin }] }}>
-                        <SvgXml xml={chevronDownSvg} width={10} height={6} />
-                    </Animated.View>
+                    {linkedActivitiesCount > 0 && (
+                        <Animated.View style={{ transform: [{ rotate: spin }] }}>
+                            <SvgXml xml={replacePrimaryColor(chevronDownSvg, primaryColor)} width={10} height={6} />
+                        </Animated.View>
+                    )}
                 </View>
             </TouchableOpacity>
 
             {/* Activities List - Shows when expanded */}
-            {isExpanded && (
+            {isExpanded && chapterActivities.length > 0 && (
                 <ActivitiesList
                     activities={chapterActivities}
                     initiallyExpanded={true}
@@ -314,8 +330,8 @@ const styles = StyleSheet.create({
         gap: 6,
     },
     badgeActive: {
-        backgroundColor: '#3F52FF',
-        borderColor: '#3F52FF',
+        backgroundColor: '#CBD5E1',
+        borderColor: '#CBD5E1',
         borderWidth: 1, // Keep same sizing
     },
     badgeText: {
@@ -348,6 +364,6 @@ const styles = StyleSheet.create({
     footerText: {
         fontFamily: 'InstrumentSans_600SemiBold',
         fontSize: 14,
-        color: '#3F52FF', // Primary color
+        color: '#22292F',
     },
 });

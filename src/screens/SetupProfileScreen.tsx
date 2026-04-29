@@ -10,6 +10,7 @@ import {
     TextInput,
     Modal,
     Image,
+    Alert,
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
@@ -24,10 +25,11 @@ import {
     DateTimePicker as SwiftUIDateTimePicker,
 } from '@expo/ui/swift-ui';
 import Constants from 'expo-constants';
-import ErrorInputField from '../components/ErrorInputField';
 import CommunityDateTimePicker from '@react-native-community/datetimepicker';
-import AvatarUploadModal from '../components/AvatarUploadModal';
 import { useLocalization } from '../localization/LocalizationContext';
+import { useTheme } from '../theme/ThemeContext';
+import * as ImagePicker from 'expo-image-picker';
+import { manipulateAsync, SaveFormat } from 'expo-image-manipulator';
 
 type NavigationProp = StackNavigationProp<RootStackParamList, 'SetupProfile'>;
 type RoutePropType = RouteProp<RootStackParamList, 'SetupProfile'>;
@@ -36,6 +38,14 @@ interface DropdownOption {
     label: string;
     value: string;
 }
+
+const PHONE_DIGITS = 9;
+const PHONE_COUNTRY_OPTIONS = [
+    { label: 'United Arab Emirates', code: '+971', flag: '🇦🇪' },
+    { label: 'Saudi Arabia', code: '+966', flag: '🇸🇦' },
+    { label: 'Qatar', code: '+974', flag: '🇶🇦' },
+    { label: 'Kuwait', code: '+965', flag: '🇰🇼' },
+];
 
 interface ContextDropdownFieldProps {
     value: string;
@@ -74,6 +84,7 @@ function ContextDropdownField({
     useSwiftUi,
 }: ContextDropdownFieldProps) {
     const { isRTL } = useLocalization();
+    const { primaryColor } = useTheme();
     const [isOpen, setIsOpen] = useState(false);
     const selectedLabel = value
         ? options.find((opt) => opt.value === value)?.label ?? placeholder
@@ -134,7 +145,7 @@ function ContextDropdownField({
                                         {item.label}
                                     </Text>
                                     {value === item.value && (
-                                        <Ionicons name="checkmark" size={18} color="#3F52FF" />
+                                        <Ionicons name="checkmark" size={18} color={primaryColor} />
                                     )}
                                 </TouchableOpacity>
                             ))}
@@ -195,11 +206,14 @@ export default function SetupProfileScreen() {
     const insets = useSafeAreaInsets();
     const canUseSwiftUiContextMenu = Platform.OS === 'ios' && Constants.executionEnvironment !== 'storeClient';
     const { t, isRTL } = useLocalization();
+    const { primaryColor } = useTheme();
     const email = route.params?.email || '';
 
     const [firstName, setFirstName] = useState('');
     const [lastName, setLastName] = useState('');
     const [phoneNumber, setPhoneNumber] = useState('');
+    const [selectedCountryCode, setSelectedCountryCode] = useState(PHONE_COUNTRY_OPTIONS[0].code);
+    const [isCountryCodeMenuOpen, setIsCountryCodeMenuOpen] = useState(false);
     const [dateOfBirth, setDateOfBirth] = useState('');
     const [dateOfBirthValue, setDateOfBirthValue] = useState<Date | null>(null);
     const [datePickerVisible, setDatePickerVisible] = useState(false);
@@ -208,14 +222,16 @@ export default function SetupProfileScreen() {
     const [city, setCity] = useState('');
     const [nationality, setNationality] = useState('');
     const [address, setAddress] = useState('');
+    const [addressHeight, setAddressHeight] = useState(44);
     const [linkedIn, setLinkedIn] = useState('');
     const [jobTitle, setJobTitle] = useState('');
     const [termsAccepted, setTermsAccepted] = useState(false);
 
-    const [avatarUploadVisible, setAvatarUploadVisible] = useState(false);
     const [avatarImage, setAvatarImage] = useState<string | null>(null);
 
     const [touchedFields, setTouchedFields] = useState<Set<string>>(new Set());
+    const selectedPhoneCountry = PHONE_COUNTRY_OPTIONS.find((option) => option.code === selectedCountryCode);
+    const selectedCountryFlag = selectedPhoneCountry?.flag ?? '🏳️';
 
     const isFormValid =
         firstName &&
@@ -256,6 +272,60 @@ export default function SetupProfileScreen() {
         }
     };
 
+    const handlePhoneChange = (text: string) => {
+        const digits = text.replace(/\D/g, '');
+        setPhoneNumber(digits.slice(0, PHONE_DIGITS));
+    };
+
+    const compressImage = async (uri: string) => {
+        try {
+            const result = await manipulateAsync(uri, [], {
+                compress: 0.8,
+                format: SaveFormat.JPEG,
+            });
+            return result.uri;
+        } catch {
+            return uri;
+        }
+    };
+
+    const pickFromCamera = async () => {
+        const { status } = await ImagePicker.requestCameraPermissionsAsync();
+        if (status !== 'granted') {
+            Alert.alert(t('Permission Denied'), t('Camera permission is required to take a photo'));
+            return;
+        }
+
+        const result = await ImagePicker.launchCameraAsync({
+            allowsEditing: true,
+            aspect: [1, 1],
+            quality: 0.8,
+        });
+
+        if (!result.canceled && result.assets[0]) {
+            setAvatarImage(await compressImage(result.assets[0].uri));
+        }
+    };
+
+    const pickFromLibrary = async () => {
+        const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
+        if (status !== 'granted') {
+            Alert.alert(t('Permission Denied'), t('Photo library permission is required to select a photo'));
+            return;
+        }
+
+        const result = await ImagePicker.launchImageLibraryAsync({
+            mediaTypes: ImagePicker.MediaTypeOptions.Images,
+            allowsEditing: true,
+            aspect: [1, 1],
+            quality: 0.8,
+        });
+
+        if (!result.canceled && result.assets[0]) {
+            setAvatarImage(await compressImage(result.assets[0].uri));
+        }
+    };
+
     return (
         <View style={styles.container}>
             <StatusBar style="dark" />
@@ -286,37 +356,81 @@ export default function SetupProfileScreen() {
 
                     {/* Progress Stepper */}
                     <View style={styles.stepperRow}>
-                        <View style={[styles.stepperDot, styles.stepperActive]} />
-                        <View style={[styles.stepperDot, styles.stepperActive]} />
+                        <View style={[styles.stepperDot, styles.stepperActive, { backgroundColor: primaryColor }]} />
+                        <View style={[styles.stepperDot, styles.stepperActive, { backgroundColor: primaryColor }]} />
                     </View>
 
                     {/* Profile Picture Upload */}
-                    <TouchableOpacity
-                        style={styles.profilePrompt}
-                        onPress={() => setAvatarUploadVisible(true)}
-                        activeOpacity={0.7}
-                    >
-                        {avatarImage ? (
-                            <>
-                                <Image
-                                    source={{ uri: avatarImage }}
-                                    style={styles.avatarImage}
-                                />
-                                <View style={styles.avatarEditBadge}>
-                                    <Ionicons name="camera" size={14} color="#FFFFFF" />
-                                </View>
-                            </>
-                        ) : (
-                            <>
-                                <View style={styles.profilePromptIcon}>
-                                    <Ionicons name="camera" size={24} color="#3F52FF" />
-                                </View>
-                                <Text style={styles.profilePromptText}>
-                                    {t("You're 10x more likely to get noticed if you have a profile picture!")}
-                                </Text>
-                            </>
-                        )}
-                    </TouchableOpacity>
+                    {canUseSwiftUiContextMenu ? (
+                        <Host>
+                            <ContextMenu activationMethod="singlePress">
+                                <ContextMenu.Items>
+                                    <SwiftUIButton systemImage="camera" onPress={pickFromCamera}>
+                                        {t('Take a Photo')}
+                                    </SwiftUIButton>
+                                    <SwiftUIButton systemImage="photo.on.rectangle" onPress={pickFromLibrary}>
+                                        {t('Choose from Library')}
+                                    </SwiftUIButton>
+                                    {avatarImage ? (
+                                        <SwiftUIButton role="destructive" systemImage="trash" onPress={() => setAvatarImage(null)}>
+                                            {t('Remove Photo')}
+                                        </SwiftUIButton>
+                                    ) : null}
+                                </ContextMenu.Items>
+                                <ContextMenu.Trigger>
+                                    <View style={styles.profilePrompt}>
+                                        {avatarImage ? (
+                                            <>
+                                                <Image
+                                                    source={{ uri: avatarImage }}
+                                                    style={styles.avatarImage}
+                                                />
+                                                <View style={styles.avatarEditBadge}>
+                                                    <Ionicons name="camera" size={14} color="#FFFFFF" />
+                                                </View>
+                                            </>
+                                        ) : (
+                                            <>
+                                                <View style={styles.profilePromptIcon}>
+                                                    <Ionicons name="camera" size={24} color={primaryColor} />
+                                                </View>
+                                                <Text style={styles.profilePromptText}>
+                                                    {t("You're 10x more likely to get noticed if you have a profile picture!")}
+                                                </Text>
+                                            </>
+                                        )}
+                                    </View>
+                                </ContextMenu.Trigger>
+                            </ContextMenu>
+                        </Host>
+                    ) : (
+                        <TouchableOpacity
+                            style={styles.profilePrompt}
+                            onPress={pickFromLibrary}
+                            activeOpacity={0.7}
+                        >
+                            {avatarImage ? (
+                                <>
+                                    <Image
+                                        source={{ uri: avatarImage }}
+                                        style={styles.avatarImage}
+                                    />
+                                    <View style={styles.avatarEditBadge}>
+                                        <Ionicons name="camera" size={14} color="#FFFFFF" />
+                                    </View>
+                                </>
+                            ) : (
+                                <>
+                                    <View style={styles.profilePromptIcon}>
+                                        <Ionicons name="camera" size={24} color={primaryColor} />
+                                    </View>
+                                    <Text style={styles.profilePromptText}>
+                                        {t("You're 10x more likely to get noticed if you have a profile picture!")}
+                                    </Text>
+                                </>
+                            )}
+                        </TouchableOpacity>
+                    )}
 
                     {/* Form Fields */}
                     <View style={styles.formContainer}>
@@ -356,99 +470,131 @@ export default function SetupProfileScreen() {
                                 {t('Phone Number')}<Text style={styles.required}>*</Text>
                             </Text>
                             <View style={[styles.phoneInputContainer, isRTL && styles.rowReverse]}>
-                                <View style={styles.countryCodeBox}>
-                                    <Text style={styles.countryCode}>+971</Text>
-                                </View>
+                                {canUseSwiftUiContextMenu ? (
+                                    <Host>
+                                        <ContextMenu activationMethod="singlePress">
+                                            <ContextMenu.Items>
+                                                {PHONE_COUNTRY_OPTIONS.map((option) => (
+                                                    <SwiftUIButton
+                                                        key={option.code}
+                                                        onPress={() => setSelectedCountryCode(option.code)}
+                                                        systemImage={selectedCountryCode === option.code ? 'checkmark' : undefined}
+                                                    >
+                                                        {`${option.flag} ${t(option.label)} (${option.code})`}
+                                                    </SwiftUIButton>
+                                                ))}
+                                            </ContextMenu.Items>
+                                            <ContextMenu.Trigger>
+                                                <View style={[styles.countryCodeBox, isRTL && styles.rowReverse]}>
+                                                    <Text style={styles.flagText}>{selectedCountryFlag}</Text>
+                                                    <Text style={styles.countryCode}>{selectedCountryCode}</Text>
+                                                    <Ionicons name="chevron-down" size={20} color="#000000" />
+                                                </View>
+                                            </ContextMenu.Trigger>
+                                        </ContextMenu>
+                                    </Host>
+                                ) : (
+                                    <TouchableOpacity
+                                        style={[styles.countryCodeBox, isRTL && styles.rowReverse]}
+                                        onPress={() => setIsCountryCodeMenuOpen(true)}
+                                        activeOpacity={0.75}
+                                    >
+                                        <Text style={styles.flagText}>{selectedCountryFlag}</Text>
+                                        <Text style={styles.countryCode}>{selectedCountryCode}</Text>
+                                        <Ionicons name="chevron-down" size={20} color="#000000" />
+                                    </TouchableOpacity>
+                                )}
                                 <TextInput
                                     style={styles.phoneInput}
                                     placeholder="50 123 4567"
                                     placeholderTextColor="#859BAB"
                                     value={phoneNumber}
-                                    onChangeText={setPhoneNumber}
+                                    onChangeText={handlePhoneChange}
                                     keyboardType="phone-pad"
+                                    maxLength={PHONE_DIGITS}
                                     onBlur={() => handleFieldTouch('phoneNumber')}
                                 />
                             </View>
                         </View>
 
-                        {/* Date of Birth */}
-                        <View style={styles.formField}>
-                            <Text style={styles.fieldLabel}>
-                                {t('Date of Birth')}<Text style={styles.required}>*</Text>
-                            </Text>
-                            {canUseSwiftUiContextMenu ? (
-                                <View style={styles.inputWithIcon}>
-                                    <Ionicons name="calendar" size={18} color="#859BAB" />
-                                    <Host style={styles.swiftUiDateHost}>
-                                        <SwiftUIDateTimePicker
-                                            displayedComponents="date"
-                                            variant="compact"
-                                            initialDate={dateOfBirthValue ? dateOfBirthValue.toISOString() : undefined}
-                                            onDateSelected={handleSwiftUiDateSelected}
+                        {/* Date of Birth + Gender */}
+                        <View style={[styles.pairRow, isRTL && styles.rowReverse]}>
+                            <View style={styles.pairField}>
+                                <Text style={styles.fieldLabel}>
+                                    {t('Date of Birth')}<Text style={styles.required}>*</Text>
+                                </Text>
+                                {canUseSwiftUiContextMenu ? (
+                                    <View style={styles.inputWithIcon}>
+                                        <Ionicons name="calendar" size={18} color="#859BAB" />
+                                        <Host style={styles.swiftUiDateHost}>
+                                            <SwiftUIDateTimePicker
+                                                displayedComponents="date"
+                                                variant="compact"
+                                                initialDate={dateOfBirthValue ? dateOfBirthValue.toISOString() : undefined}
+                                                onDateSelected={handleSwiftUiDateSelected}
+                                            />
+                                        </Host>
+                                    </View>
+                                ) : (
+                                    <TouchableOpacity
+                                        style={styles.inputWithIcon}
+                                        onPress={() => setDatePickerVisible(true)}
+                                        activeOpacity={0.7}
+                                    >
+                                        <Ionicons name="calendar" size={18} color="#859BAB" />
+                                        <TextInput
+                                            style={styles.inputTextWithIcon}
+                                            placeholder={t('Select date')}
+                                            placeholderTextColor="#859BAB"
+                                            value={dateOfBirth}
+                                            editable={false}
+                                            pointerEvents="none"
                                         />
-                                    </Host>
-                                </View>
-                            ) : (
-                                <TouchableOpacity
-                                    style={styles.inputWithIcon}
-                                    onPress={() => setDatePickerVisible(true)}
-                                    activeOpacity={0.7}
-                                >
-                                    <Ionicons name="calendar" size={18} color="#859BAB" />
-                                    <TextInput
-                                        style={styles.inputTextWithIcon}
-                                        placeholder={t('Select date')}
-                                        placeholderTextColor="#859BAB"
-                                        value={dateOfBirth}
-                                        editable={false}
-                                        pointerEvents="none"
-                                    />
-                                </TouchableOpacity>
-                            )}
+                                    </TouchableOpacity>
+                                )}
+                            </View>
+                            <View style={styles.pairField}>
+                                <Text style={styles.fieldLabel}>
+                                    {t('Gender')}<Text style={styles.required}>*</Text>
+                                </Text>
+                                <ContextDropdownField
+                                    value={gender}
+                                    placeholder={t('Select Gender')}
+                                    options={GENDER_OPTIONS.map((option) => ({ ...option, label: t(option.label) }))}
+                                    onSelect={setGender}
+                                    useSwiftUi={canUseSwiftUiContextMenu}
+                                />
+                            </View>
                         </View>
 
-                        {/* Gender */}
-                        <View style={styles.formField}>
-                            <Text style={styles.fieldLabel}>
-                                {t('Gender')}<Text style={styles.required}>*</Text>
-                            </Text>
-                            <ContextDropdownField
-                                value={gender}
-                                placeholder={t('Select Gender')}
-                                options={GENDER_OPTIONS.map((option) => ({ ...option, label: t(option.label) }))}
-                                onSelect={setGender}
-                                useSwiftUi={canUseSwiftUiContextMenu}
-                            />
-                        </View>
-
-                        {/* Country */}
-                        <View style={styles.formField}>
-                            <Text style={styles.fieldLabel}>
-                                {t('Country of Residence')}<Text style={styles.required}>*</Text>
-                            </Text>
-                            <ContextDropdownField
-                                value={country}
-                                placeholder={t('Select Country')}
-                                options={COUNTRY_OPTIONS.map((option) => ({ ...option, label: t(option.label) }))}
-                                onSelect={setCountry}
-                                leftIconName="map-outline"
-                                useSwiftUi={canUseSwiftUiContextMenu}
-                            />
-                        </View>
-
-                        {/* City */}
-                        <View style={styles.formField}>
-                            <Text style={styles.fieldLabel}>
-                                {t('City')}<Text style={styles.required}>*</Text>
-                            </Text>
-                            <ContextDropdownField
-                                value={city}
-                                placeholder={t('Select City')}
-                                options={CITY_OPTIONS.map((option) => ({ ...option, label: t(option.label) }))}
-                                onSelect={setCity}
-                                leftIconName="map-outline"
-                                useSwiftUi={canUseSwiftUiContextMenu}
-                            />
+                        {/* Country + City */}
+                        <View style={[styles.pairRow, isRTL && styles.rowReverse]}>
+                            <View style={styles.pairField}>
+                                <Text style={styles.fieldLabel}>
+                                    {t('Country of Residence')}<Text style={styles.required}>*</Text>
+                                </Text>
+                                <ContextDropdownField
+                                    value={country}
+                                    placeholder={t('Select Country')}
+                                    options={COUNTRY_OPTIONS.map((option) => ({ ...option, label: t(option.label) }))}
+                                    onSelect={setCountry}
+                                    leftIconName="map-outline"
+                                    useSwiftUi={canUseSwiftUiContextMenu}
+                                />
+                            </View>
+                            <View style={styles.pairField}>
+                                <Text style={styles.fieldLabel}>
+                                    {t('City')}<Text style={styles.required}>*</Text>
+                                </Text>
+                                <ContextDropdownField
+                                    value={city}
+                                    placeholder={t('Select City')}
+                                    options={CITY_OPTIONS.map((option) => ({ ...option, label: t(option.label) }))}
+                                    onSelect={setCity}
+                                    leftIconName="map-outline"
+                                    useSwiftUi={canUseSwiftUiContextMenu}
+                                />
+                            </View>
                         </View>
 
                         {/* Nationality */}
@@ -472,12 +618,18 @@ export default function SetupProfileScreen() {
                                 <Text style={styles.optional}>{t('Optional')}</Text>
                             </View>
                             <TextInput
-                                style={styles.textArea}
+                                style={[styles.textArea, { height: Math.max(44, addressHeight) }]}
                                 placeholder={t('Address')}
                                 placeholderTextColor="#859BAB"
                                 value={address}
                                 onChangeText={setAddress}
                                 multiline
+                                onContentSizeChange={(event) => {
+                                    const nextHeight = Math.ceil(event.nativeEvent.contentSize.height);
+                                    if (Number.isFinite(nextHeight)) {
+                                        setAddressHeight(nextHeight);
+                                    }
+                                }}
                             />
                         </View>
 
@@ -537,7 +689,7 @@ export default function SetupProfileScreen() {
                             </TouchableOpacity>
                             <Text style={styles.termsText}>
                                 {t('I agree to the')}{' '}
-                                <Text style={styles.termsLink}>{t('Terms & Conditions')}</Text>
+                                <Text style={[styles.termsLink, { color: primaryColor }]}>{t('Terms & Conditions')}</Text>
                             </Text>
                         </View>
 
@@ -545,6 +697,7 @@ export default function SetupProfileScreen() {
                         <TouchableOpacity
                             style={[
                                 styles.signUpBtn,
+                                { backgroundColor: primaryColor },
                                 !isFormValid && styles.signUpBtnDisabled,
                             ]}
                             onPress={() => {
@@ -561,6 +714,41 @@ export default function SetupProfileScreen() {
                 </ScrollView>
             </KeyboardAvoidingView>
 
+            {!canUseSwiftUiContextMenu && (
+                <Modal
+                    visible={isCountryCodeMenuOpen}
+                    transparent
+                    animationType="fade"
+                    onRequestClose={() => setIsCountryCodeMenuOpen(false)}
+                >
+                    <TouchableOpacity
+                        style={styles.dropdownOverlay}
+                        onPress={() => setIsCountryCodeMenuOpen(false)}
+                        activeOpacity={1}
+                    >
+                        <View style={styles.dropdownMenu}>
+                            {PHONE_COUNTRY_OPTIONS.map((option) => (
+                                <TouchableOpacity
+                                    key={option.code}
+                                    style={[styles.dropdownItem, isRTL && styles.rowReverse]}
+                                    onPress={() => {
+                                        setSelectedCountryCode(option.code);
+                                        setIsCountryCodeMenuOpen(false);
+                                    }}
+                                >
+                                    <Text style={styles.dropdownItemText}>
+                                        {`${option.flag} ${t(option.label)} (${option.code})`}
+                                    </Text>
+                                    {selectedCountryCode === option.code && (
+                                        <Ionicons name="checkmark" size={18} color={primaryColor} />
+                                    )}
+                                </TouchableOpacity>
+                            ))}
+                        </View>
+                    </TouchableOpacity>
+                </Modal>
+            )}
+
             {!canUseSwiftUiContextMenu && datePickerVisible && Platform.OS === 'ios' && (
                 <Modal transparent animationType="slide" onRequestClose={() => setDatePickerVisible(false)}>
                     <TouchableOpacity
@@ -571,7 +759,7 @@ export default function SetupProfileScreen() {
                         <TouchableOpacity style={styles.datePickerSheet} activeOpacity={1}>
                             <View style={styles.datePickerHeader}>
                                 <TouchableOpacity onPress={() => setDatePickerVisible(false)}>
-                                    <Text style={styles.datePickerDone}>{t('Done')}</Text>
+                                    <Text style={[styles.datePickerDone, { color: primaryColor }]}>{t('Done')}</Text>
                                 </TouchableOpacity>
                             </View>
                             <CommunityDateTimePicker
@@ -596,15 +784,6 @@ export default function SetupProfileScreen() {
                 />
             )}
 
-            {/* Avatar Upload Modal */}
-            <AvatarUploadModal
-                visible={avatarUploadVisible}
-                onClose={() => setAvatarUploadVisible(false)}
-                onImageSelected={(imageUri) => {
-                    setAvatarImage(imageUri);
-                }}
-                currentImage={avatarImage}
-            />
         </View>
     );
 }
@@ -665,10 +844,10 @@ const styles = StyleSheet.create({
         borderRadius: 100,
     },
     stepperActive: {
-        backgroundColor: '#3F52FF',
+        backgroundColor: '#CBD5E1',
     },
     profilePrompt: {
-        backgroundColor: '#DBEAFF',
+        backgroundColor: 'transparent',
         borderRadius: 12,
         padding: 16,
         flexDirection: 'row',
@@ -688,7 +867,7 @@ const styles = StyleSheet.create({
         flex: 1,
         fontSize: 14,
         fontFamily: 'InstrumentSans_500Medium',
-        color: '#3F52FF',
+        color: '#22292F',
         lineHeight: 20,
     },
     avatarImage: {
@@ -703,7 +882,7 @@ const styles = StyleSheet.create({
         width: 40,
         height: 40,
         borderRadius: 20,
-        backgroundColor: '#3F52FF',
+        backgroundColor: '#CBD5E1',
         justifyContent: 'center',
         alignItems: 'center',
         shadowColor: '#000',
@@ -716,6 +895,14 @@ const styles = StyleSheet.create({
         gap: 20,
     },
     formField: {
+        gap: 8,
+    },
+    pairRow: {
+        flexDirection: 'row',
+        gap: 12,
+    },
+    pairField: {
+        flex: 1,
         gap: 8,
     },
     nameRow: {
@@ -757,33 +944,46 @@ const styles = StyleSheet.create({
     },
     phoneInputContainer: {
         flexDirection: 'row',
-        gap: 8,
+        gap: 12,
     },
     countryCodeBox: {
-        width: 60,
+        width: 120,
         height: 44,
+        backgroundColor: '#F9FAFB',
         borderWidth: 1,
         borderColor: '#D5DDE2',
         borderRadius: 12,
-        backgroundColor: '#F9FAFB',
+        flexDirection: 'row',
+        gap: 8,
+        paddingHorizontal: 8,
         alignItems: 'center',
         justifyContent: 'center',
     },
     countryCode: {
         fontSize: 16,
-        fontFamily: 'InstrumentSans_600SemiBold',
+        fontFamily: 'InstrumentSans_400Regular',
         color: '#000000',
+        flex: 1,
+        lineHeight: 20,
+    },
+    flagText: {
+        fontSize: 20,
+        lineHeight: 22,
     },
     phoneInput: {
         flex: 1,
         height: 44,
+        backgroundColor: '#F9FAFB',
         borderWidth: 1,
         borderColor: '#D5DDE2',
         borderRadius: 12,
-        backgroundColor: '#F9FAFB',
         paddingHorizontal: 12,
+        paddingVertical: 10,
         fontSize: 16,
+        fontFamily: 'InstrumentSans_400Regular',
         color: '#000000',
+        lineHeight: 20,
+        textAlignVertical: 'center',
     },
     inputWithIcon: {
         height: 44,
@@ -816,7 +1016,7 @@ const styles = StyleSheet.create({
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'space-between',
-        shadowColor: '#3F52FF',
+        shadowColor: '#000000',
         shadowOffset: {
             width: 0,
             height: 0,
@@ -870,13 +1070,13 @@ const styles = StyleSheet.create({
         fontFamily: 'InstrumentSans_500Medium',
     },
     textArea: {
-        height: 149,
+        minHeight: 44,
         borderWidth: 1,
         borderColor: '#D5DDE2',
         borderRadius: 8,
         backgroundColor: '#F9FAFB',
         paddingHorizontal: 12,
-        paddingVertical: 12,
+        paddingVertical: 10,
         fontSize: 16,
         color: '#000000',
         textAlignVertical: 'top',
@@ -924,7 +1124,7 @@ const styles = StyleSheet.create({
         width: 20,
         height: 20,
         borderRadius: 4,
-        backgroundColor: '#3F52FF',
+        backgroundColor: '#CBD5E1',
         alignItems: 'center',
         justifyContent: 'center',
     },
@@ -935,11 +1135,11 @@ const styles = StyleSheet.create({
         flex: 1,
     },
     termsLink: {
-        color: '#3F52FF',
+        color: '#22292F',
         textDecorationLine: 'underline',
     },
     signUpBtn: {
-        backgroundColor: '#3F52FF',
+        backgroundColor: '#CBD5E1',
         height: 44,
         borderRadius: 8,
         alignItems: 'center',
@@ -974,7 +1174,7 @@ const styles = StyleSheet.create({
         borderBottomColor: '#ECEFF2',
     },
     datePickerDone: {
-        color: '#3F52FF',
+        color: '#22292F',
         fontSize: 16,
         fontFamily: 'InstrumentSans_600SemiBold',
     },

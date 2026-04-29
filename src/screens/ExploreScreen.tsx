@@ -7,17 +7,31 @@ import {
     TouchableOpacity,
     TextInput,
     ScrollView,
+    Platform,
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
+import { SymbolView } from 'expo-symbols';
 import { useLocalization } from '../localization/LocalizationContext';
 import { useTheme, withAlpha } from '../theme/ThemeContext';
 import { SvgXml } from 'react-native-svg';
-import FilterBottomSheet from '../components/FilterBottomSheet';
-import { useNavigation } from '@react-navigation/native';
+import { useNavigation, useRoute } from '@react-navigation/native';
 import { StackNavigationProp } from '@react-navigation/stack';
 import { RootStackParamList } from '../navigation';
+
+let LiquidGlassView: any = null;
+let isLiquidGlassSupported = false;
+
+if (Platform.OS === 'ios') {
+    try {
+        const liquidGlass = require('@callstack/liquid-glass');
+        LiquidGlassView = liquidGlass.LiquidGlassView;
+        isLiquidGlassSupported = liquidGlass.isLiquidGlassSupported;
+    } catch {
+        // Liquid Glass not available
+    }
+}
 
 const chatIconSvg = `<svg width="18" height="18" viewBox="0 0 18 18" fill="none" xmlns="http://www.w3.org/2000/svg">
 <path d="M9.00149 0C4.03149 0 0.00246235 4.02902 0.00246235 8.99902C0.00246235 10.339 0.30254 11.619 0.83254 12.758C1.04254 13.198 1.0426 13.708 0.892599 14.178L0.0525112 16.678C-0.207489 17.458 0.542531 18.208 1.32253 17.948L3.82253 17.108C4.29253 16.958 4.80245 16.958 5.24245 17.168C6.38245 17.698 7.66246 17.998 9.00246 17.998C13.9725 17.998 18.0015 13.969 18.0015 8.99902C18.0005 4.02902 13.9715 0 9.00149 0ZM5.00246 10C4.45046 10 3.99758 9.552 3.99758 9C3.99758 8.448 4.44045 8 4.99245 8H5.00246C5.55546 8 6.00246 8.448 6.00246 9C6.00246 9.552 5.55546 10 5.00246 10ZM9.00246 10C8.45046 10 7.99758 9.552 7.99758 9C7.99758 8.448 8.44045 8 8.99245 8H9.00246C9.55546 8 10.0025 8.448 10.0025 9C10.0025 9.552 9.55546 10 9.00246 10ZM13.0025 10C12.4505 10 11.9976 9.552 11.9976 9C11.9976 8.448 12.4405 8 12.9925 8H13.0025C13.5555 8 14.0025 8.448 14.0025 9C14.0025 9.552 13.5555 10 13.0025 10Z" fill="#B0BFC9"/>
@@ -47,7 +61,10 @@ export default function ExploreScreen() {
     const [searchQuery, setSearchQuery] = useState('');
     const [activeTab, setActiveTab] = useState(0);
     const [tabContainerWidth, setTabContainerWidth] = useState(0);
-    const [filterVisible, setFilterVisible] = useState(false);
+    const [isSearchOpen, setIsSearchOpen] = useState(false);
+    const searchInputRef = React.useRef<TextInput>(null);
+    const route = useRoute<any>();
+    const canUseLiquidGlassInput = Platform.OS === 'ios' && isLiquidGlassSupported && LiquidGlassView;
     const tabIndicatorX = React.useRef(new Animated.Value(0)).current;
     const tabCount = TABS.length;
     const tabPillWidth = tabContainerWidth > 8 ? (tabContainerWidth - 8) / tabCount : 0;
@@ -64,6 +81,30 @@ export default function ExploreScreen() {
         }).start();
     }, [activeTab, isRTL, tabCount, tabPillWidth, tabIndicatorX]);
 
+    React.useEffect(() => {
+        const activation = route.params?.activateSearchAt;
+        if (!activation) return;
+        setIsSearchOpen(true);
+        setTimeout(() => searchInputRef.current?.focus(), 80);
+    }, [route.params?.activateSearchAt]);
+
+    const openSearch = React.useCallback(() => {
+        setIsSearchOpen(true);
+        setTimeout(() => searchInputRef.current?.focus(), 80);
+    }, []);
+
+    const closeSearch = React.useCallback(() => {
+        searchInputRef.current?.blur();
+        setIsSearchOpen(false);
+        setSearchQuery('');
+    }, []);
+
+    const filteredMembers = React.useMemo(() => {
+        const query = searchQuery.trim().toLowerCase();
+        if (!query) return MEMBERS;
+        return MEMBERS.filter((member) => member.name.toLowerCase().includes(query));
+    }, [searchQuery]);
+
     return (
         <View style={styles.container}>
             <StatusBar style="dark" />
@@ -72,13 +113,133 @@ export default function ExploreScreen() {
             <View style={[styles.headerContainer, { paddingTop: insets.top + 16 }]}>
                 {/* Greeting Row */}
                 <View style={[styles.headerRow, isRTL && styles.rowReverse]}>
-                    <Text style={styles.greeting}>{t('Explore')}</Text>
-                    <TouchableOpacity style={[styles.bellCircle, { backgroundColor: withAlpha(primaryColor, 0.18) }]}>
-                        <Ionicons name="notifications-outline" size={20} color={primaryColor} />
-                    </TouchableOpacity>
+                    {!isSearchOpen ? (
+                        <>
+                            <Text style={styles.greeting}>{t('Explore')}</Text>
+                            {canUseLiquidGlassInput ? (
+                                <LiquidGlassView
+                                    style={styles.headerActionGlass}
+                                    effect="clear"
+                                    interactive
+                                    colorScheme="light"
+                                    tintColor="rgba(255,255,255,0.12)"
+                                >
+                                    <View style={[styles.headerActionGroup, isRTL && styles.rowReverse]}>
+                                        <TouchableOpacity
+                                            style={styles.headerActionButton}
+                                            activeOpacity={0.7}
+                                            onPress={openSearch}
+                                        >
+                                            <Ionicons name="search" size={20} color="#1D2939" />
+                                        </TouchableOpacity>
+                                        <View style={styles.headerActionDivider} />
+                                        <TouchableOpacity
+                                            style={styles.headerActionButton}
+                                            activeOpacity={0.7}
+                                            onPress={() => navigation.navigate('Notifications')}
+                                        >
+                                            <Ionicons name="notifications-outline" size={20} color="#1D2939" />
+                                        </TouchableOpacity>
+                                    </View>
+                                </LiquidGlassView>
+                            ) : (
+                                <View style={[styles.headerActionGroup, isRTL && styles.rowReverse]}>
+                                    <TouchableOpacity
+                                        style={styles.headerActionButton}
+                                        activeOpacity={0.7}
+                                        onPress={openSearch}
+                                    >
+                                        <Ionicons name="search" size={20} color="#1D2939" />
+                                    </TouchableOpacity>
+                                    <View style={styles.headerActionDivider} />
+                                    <TouchableOpacity
+                                        style={styles.headerActionButton}
+                                        activeOpacity={0.7}
+                                        onPress={() => navigation.navigate('Notifications')}
+                                    >
+                                        <Ionicons name="notifications-outline" size={20} color="#1D2939" />
+                                    </TouchableOpacity>
+                                </View>
+                            )}
+                        </>
+                    ) : (
+                        <View style={styles.headerSearchOpenRow}>
+                            <View style={styles.searchBarContainer}>
+                                {canUseLiquidGlassInput ? (
+                                    <LiquidGlassView
+                                        style={styles.searchBarGlass}
+                                        effect="regular"
+                                        interactive
+                                        colorScheme="light"
+                                        tintColor="rgba(255,255,255,0.12)"
+                                    >
+                                        <View style={[styles.searchBarInner, isRTL && styles.rowReverse]}>
+                                            {Platform.OS === 'ios' ? (
+                                                <SymbolView name="magnifyingglass" size={17} type="monochrome" tintColor="#8E8E93" />
+                                            ) : (
+                                                <Ionicons name="search" size={17} color="#8E8E93" />
+                                            )}
+                                            <TextInput
+                                                ref={searchInputRef}
+                                                style={[styles.searchBarInput, isRTL && { textAlign: 'right' }]}
+                                                placeholder={activeTab === 0 ? t('Search members') : t('Search companies')}
+                                                placeholderTextColor="#8E8E93"
+                                                value={searchQuery}
+                                                onChangeText={setSearchQuery}
+                                                returnKeyType="search"
+                                                autoCorrect={false}
+                                            />
+                                        </View>
+                                    </LiquidGlassView>
+                                ) : (
+                                    <View style={[styles.searchBarGlass, styles.searchBarFallback]}>
+                                        <View style={[styles.searchBarInner, isRTL && styles.rowReverse]}>
+                                            <Ionicons name="search" size={17} color="#8E8E93" />
+                                            <TextInput
+                                                ref={searchInputRef}
+                                                style={[styles.searchBarInput, isRTL && { textAlign: 'right' }]}
+                                                placeholder={activeTab === 0 ? t('Search members') : t('Search companies')}
+                                                placeholderTextColor="#8E8E93"
+                                                value={searchQuery}
+                                                onChangeText={setSearchQuery}
+                                                returnKeyType="search"
+                                                autoCorrect={false}
+                                            />
+                                        </View>
+                                    </View>
+                                )}
+                            </View>
+                            <View style={styles.closeButtonWrap}>
+                                {canUseLiquidGlassInput ? (
+                                    <TouchableOpacity onPress={closeSearch} activeOpacity={0.7}>
+                                        <LiquidGlassView
+                                            style={styles.closeButton}
+                                            effect="regular"
+                                            interactive
+                                            colorScheme="light"
+                                            tintColor="rgba(255,255,255,0.12)"
+                                        >
+                                            {Platform.OS === 'ios' ? (
+                                                <SymbolView name="xmark" size={16} type="monochrome" tintColor="#1D2939" />
+                                            ) : (
+                                                <Ionicons name="close" size={18} color="#1D2939" />
+                                            )}
+                                        </LiquidGlassView>
+                                    </TouchableOpacity>
+                                ) : (
+                                    <TouchableOpacity
+                                        onPress={closeSearch}
+                                        activeOpacity={0.7}
+                                        style={[styles.closeButton, styles.closeButtonFallback]}
+                                    >
+                                        <Ionicons name="close" size={18} color="#1D2939" />
+                                    </TouchableOpacity>
+                                )}
+                            </View>
+                        </View>
+                    )}
                 </View>
 
-                {/* Search Bar */}
                 {/* Tabs */}
                 <View
                     style={[styles.tabContainer, isRTL && styles.rowReverse]}
@@ -124,23 +285,10 @@ export default function ExploreScreen() {
                 <Text style={[styles.sectionTitle, isRTL && { textAlign: 'right' }]}>
                     {activeTab === 0 ? t('All Members') : t('All Companies')}
                 </Text>
-                <View style={[styles.searchBar, isRTL && styles.rowReverse]}>
-                    <Ionicons name="search" size={20} color="#859BAB" />
-                    <TextInput
-                        style={[styles.searchInput, isRTL && { textAlign: 'right' }]}
-                        placeholder={activeTab === 0 ? t('Search members') : t('Search companies')}
-                        placeholderTextColor="#859BAB"
-                        value={searchQuery}
-                        onChangeText={setSearchQuery}
-                    />
-                    <TouchableOpacity onPress={() => setFilterVisible(true)}>
-                        <Ionicons name="options-outline" size={20} color="#859BAB" />
-                    </TouchableOpacity>
-                </View>
 
                 {activeTab === 0 ? (
                     <View style={styles.membersList}>
-                        {MEMBERS.map((member, index) => (
+                        {filteredMembers.map((member, index) => (
                             <TouchableOpacity 
                                 key={index} 
                                 style={[styles.memberCard, isRTL && styles.rowReverse]} 
@@ -184,12 +332,6 @@ export default function ExploreScreen() {
                     </View>
                 )}
             </ScrollView>
-
-            {/* Filter Bottom Sheet */}
-            <FilterBottomSheet
-                visible={filterVisible}
-                onClose={() => setFilterVisible(false)}
-            />
         </View>
     );
 }
@@ -210,6 +352,13 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         justifyContent: 'space-between',
     },
+    headerSearchOpenRow: {
+        flex: 1,
+        width: '100%',
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+    },
     rowReverse: {
         flexDirection: 'row-reverse',
     },
@@ -218,36 +367,86 @@ const styles = StyleSheet.create({
         fontFamily: 'InstrumentSans_600SemiBold',
         color: '#000000',
     },
-    bellCircle: {
+    headerActionGroup: {
+        height: 44,
+        minWidth: 96,
+        borderRadius: 22,
+        backgroundColor: 'rgba(255,255,255,0.72)',
+        borderWidth: 1,
+        borderColor: 'rgba(255,255,255,0.85)',
+        flexDirection: 'row',
+        alignItems: 'center',
+        overflow: 'hidden',
+    },
+    headerActionGlass: {
+        borderRadius: 22,
+        overflow: 'hidden',
+        shadowColor: '#000000',
+        shadowOffset: { width: 0, height: 5 },
+        shadowOpacity: 0.08,
+        shadowRadius: 12,
+        elevation: 4,
+    },
+    headerActionButton: {
+        width: 44,
+        height: 44,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    headerActionDivider: {
+        width: 1,
+        height: 20,
+        backgroundColor: 'rgba(255,255,255,0.6)',
+    },
+    searchBarContainer: {
+        flex: 1,
+        height: 44,
+        marginRight: 8,
+    },
+    searchBarGlass: {
+        flex: 1,
+        height: 44,
+        borderRadius: 22,
+        overflow: 'hidden',
+    },
+    searchBarFallback: {
+        backgroundColor: 'rgba(240, 240, 240, 0.85)',
+    },
+    searchBarInner: {
+        flex: 1,
+        flexDirection: 'row',
+        alignItems: 'center',
+        paddingHorizontal: 16,
+        gap: 10,
+    },
+    searchBarInput: {
+        flex: 1,
+        fontSize: 16,
+        fontFamily: 'InstrumentSans_500Medium',
+        color: '#1D2939',
+        height: '100%',
+        paddingVertical: 0,
+    },
+    closeButtonWrap: {
+        marginLeft: 0,
+    },
+    closeButton: {
         width: 44,
         height: 44,
         borderRadius: 22,
         alignItems: 'center',
         justifyContent: 'center',
+        overflow: 'hidden',
     },
-    searchBar: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        backgroundColor: '#F9FAFB',
-        borderWidth: 1,
-        borderColor: '#D5DDE2',
-        borderRadius: 12,
-        height: 44,
-        paddingHorizontal: 12,
-        gap: 10,
-        marginBottom: 16,
-    },
-    searchInput: {
-        flex: 1,
-        fontSize: 14,
-        fontFamily: 'InstrumentSans_600SemiBold',
-        color: '#000000',
-        height: '100%',
+    closeButtonFallback: {
+        backgroundColor: 'rgba(240, 240, 240, 0.85)',
     },
     tabContainer: {
         flexDirection: 'row',
-        backgroundColor: '#ECEFF2',
-        borderRadius: 8,
+        backgroundColor: 'rgba(255,255,255,0.85)',
+        borderRadius: 24,
+        borderWidth: 1,
+        borderColor: '#D5DDE2',
         padding: 4,
         position: 'relative',
         overflow: 'hidden',
@@ -257,18 +456,17 @@ const styles = StyleSheet.create({
         left: 4,
         top: 4,
         bottom: 4,
-        borderRadius: 8,
-        backgroundColor: '#FFFFFF',
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 1 },
-        shadowOpacity: 0.05,
-        shadowRadius: 2,
-        elevation: 1,
+        borderRadius: 20,
+        backgroundColor: '#ECEFF2',
+        borderWidth: 1,
+        borderColor: '#E6EBEF',
+        shadowOpacity: 0,
+        elevation: 0,
     },
     tab: {
         flex: 1,
         height: 36,
-        borderRadius: 8,
+        borderRadius: 18,
         alignItems: 'center',
         justifyContent: 'center',
         zIndex: 1,
@@ -279,7 +477,7 @@ const styles = StyleSheet.create({
         color: '#516778',
     },
     tabTextActive: {
-        color: '#3F52FF',
+        color: '#22292F',
     },
     content: {
         flex: 1,

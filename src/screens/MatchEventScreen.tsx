@@ -66,6 +66,7 @@ export default function MatchEventScreen() {
     
     // Get event data from context for real-time updates
     const eventFromContext = events.find(e => e.id === eventId);
+    const league = params.league || eventFromContext?.league || chapter;
     
     // Calculate ticket availability from context (with fallbacks from params)
     const maxSignups = eventFromContext?.maxSignups ?? params.maxSignups ?? 500;
@@ -147,7 +148,7 @@ export default function MatchEventScreen() {
                                 <Text style={styles.vsText}>VS</Text>
                                 <View style={[styles.chapterBadge, { backgroundColor: primaryColor }]}>
                                     <SvgXml xml={tagIconSvg} width={10} height={10} />
-                                    <Text style={styles.chapterBadgeText}>{chapter}</Text>
+                                    <Text style={styles.chapterBadgeText}>{league}</Text>
                                 </View>
                             </View>
 

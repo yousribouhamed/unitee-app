@@ -377,7 +377,7 @@ const styles = StyleSheet.create({
     strengthMeter: {
         flexDirection: 'row',
         gap: 4, // Spacing between bars
-        marginTop: 16, // From input to meter
+        marginTop: 12, // From input to meter
     },
     bar: {
         flex: 1,
@@ -393,7 +393,7 @@ const styles = StyleSheet.create({
 
     /* Requirements */
     requirementsList: {
-        marginTop: 6, // From meter to list (or from input if no meter)
+        marginTop: 12, // From meter to list (or from input if no meter)
         gap: 6,
     },
     reqItem: {
@@ -419,7 +419,7 @@ const styles = StyleSheet.create({
 
     /* Button */
     updateButton: {
-        backgroundColor: '#3F52FF',
+        backgroundColor: '#CBD5E1',
         borderRadius: 12,
         paddingVertical: 16,
         alignItems: 'center',

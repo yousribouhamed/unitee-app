@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
     View,
     Text,
@@ -17,6 +17,8 @@ import { StackNavigationProp } from '@react-navigation/stack';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SvgXml } from 'react-native-svg';
 import { LinearGradient } from 'expo-linear-gradient';
+import { SymbolView, SFSymbol } from 'expo-symbols';
+import { Ionicons } from '@expo/vector-icons';
 
 import { useLocalization } from '../localization/LocalizationContext';
 import { RootStackParamList } from '../navigation';
@@ -24,29 +26,102 @@ import { useTheme } from '../theme/ThemeContext';
 import { useData, Chapter as PortalChapter } from '../services/DataContext';
 import ChapterCard from '../components/ChapterCard';
 import GridChapterCard from '../components/GridChapterCard';
+import ChapterViewModal from '../components/ChapterViewModal';
 
 /* ── SVG Icons ── */
-const backArrowSvg = `<svg width="6" height="10" viewBox="0 0 6 10" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M5 9L1 5L5 1" stroke="#FFFFFF" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
-
 const searchIconSvg = `<svg width="20" height="20" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M17.5 17.5L13.875 13.875M15.8333 9.16667C15.8333 12.8486 12.8486 15.8333 9.16667 15.8333C5.48477 15.8333 2.5 12.8486 2.5 9.16667C2.5 5.48477 5.48477 2.5 9.16667 2.5C12.8486 2.5 15.8333 5.48477 15.8333 9.16667Z" stroke="#859BAB" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 
-const listViewSvg = `<svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M2 4H14M2 8H14M2 12H14" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+let LiquidGlassView: any = null;
+let isLiquidGlassSupported = false;
+if (Platform.OS === 'ios') {
+    try {
+        const liquidGlass = require('@callstack/liquid-glass');
+        LiquidGlassView = liquidGlass.LiquidGlassView;
+        isLiquidGlassSupported = liquidGlass.isLiquidGlassSupported;
+    } catch (e) {
+        // Liquid Glass not available
+    }
+}
 
-const gridViewSvg = `<svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M8 2V14M2 8H14M3.33333 2H12.6667C13.403 2 14 2.59695 14 3.33333V12.6667C14 13.403 13.403 14 12.6667 14H3.33333C2.59695 14 2 13.403 2 12.6667V3.33333C2 2.59695 2.59695 2 3.33333 2Z" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+interface GlassIconButtonProps {
+    onPress?: () => void;
+    iosSymbol?: SFSymbol;
+    androidIcon?: keyof typeof Ionicons.glyphMap;
+    size?: number;
+}
+
+const GlassIconButton = ({ onPress, iosSymbol, androidIcon, size = 20 }: GlassIconButtonProps) => {
+    const canUseLiquidGlass = Platform.OS === 'ios' && isLiquidGlassSupported && LiquidGlassView;
+
+    const iconContent = Platform.OS === 'ios' && iosSymbol ? (
+        <SymbolView
+            name={iosSymbol}
+            size={size}
+            type="monochrome"
+            tintColor="#FFFFFF"
+            style={{ width: size, height: size }}
+        />
+    ) : androidIcon ? (
+        <Ionicons name={androidIcon} size={size} color="#FFFFFF" />
+    ) : null;
+
+    if (canUseLiquidGlass) {
+        return (
+            <TouchableOpacity onPress={onPress} activeOpacity={0.7}>
+                <LiquidGlassView style={styles.circleButton} effect="clear" interactive>
+                    {iconContent}
+                </LiquidGlassView>
+            </TouchableOpacity>
+        );
+    }
+
+    return (
+        <TouchableOpacity onPress={onPress} activeOpacity={0.7} style={styles.circleButton}>
+            {iconContent}
+        </TouchableOpacity>
+    );
+};
+
+
 
 /* ── Placeholder image for chapters without a cover ── */
 const chapterPlaceholder = require('../../assets/onboarding_bg.png');
 
 type ViewMode = 'list' | 'grid';
 
+type ChapterActivity = {
+    id: string;
+    title: string;
+    date: string;
+    type: 'Event' | 'Match';
+};
+
+const canonicalizeChapterName = (value?: string | null): string =>
+    (value || '')
+        .trim()
+        .toLowerCase()
+        .replace(/\s+/g, ' ')
+        .replace(/(?:\s+chapter)+$/i, '')
+        .trim();
+
+const formatActivityDate = (value?: string): string => {
+    if (!value) return 'Date TBA';
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return 'Date TBA';
+    return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+};
+
 export default function ChaptersScreen() {
     const navigation = useNavigation<StackNavigationProp<RootStackParamList>>();
     const insets = useSafeAreaInsets();
     const { t, isRTL } = useLocalization();
     const { primaryColor } = useTheme();
-    const { chapters, isLoadingChapters, fetchChapters } = useData();
+    const { chapters, events, isLoadingChapters, fetchChapters, fetchEvents } = useData();
+    const canUseLiquidGlassInput = Platform.OS === 'ios' && isLiquidGlassSupported && LiquidGlassView;
     const [searchQuery, setSearchQuery] = useState('');
     const [viewMode, setViewMode] = useState<ViewMode>('list');
+    const [selectedChapter, setSelectedChapter] = useState<PortalChapter | null>(null);
+    const [isModalVisible, setIsModalVisible] = useState(false);
 
     const handleBackPress = () => {
         if (navigation.canGoBack()) {
@@ -56,26 +131,63 @@ export default function ChaptersScreen() {
         }
     };
 
+    const handleViewChapter = (chapter: PortalChapter) => {
+        navigation.navigate('ChapterDetail', {
+            id: chapter.id,
+            chapterName: chapter.chapterName,
+            image: chapter.image,
+            localImage: chapter.localImage,
+            memberCount: chapter.memberCount || chapter.teamMemberCount || 0,
+            followerCount: chapter.followerCount || 0,
+            eventCount: chapter.eventCount || 0,
+            matchCount: chapter.matchCount || 0,
+            description: chapter.description,
+            city: chapter.city,
+            country: chapter.country,
+        });
+    };
+
     const mainChapter = chapters.find(c => c.isMain);
     const otherChapters = chapters.filter(c => !c.isMain && c.chapterName.toLowerCase().includes(searchQuery.toLowerCase()));
+
+    const chapterActivitiesMap = useMemo(() => {
+        const result = new Map<string, ChapterActivity[]>();
+
+        chapters.forEach((chapter) => {
+            const chapterNameKey = canonicalizeChapterName(chapter.chapterName);
+
+            const activities = events
+                .filter((event) => {
+                    if (event.chapterId && event.chapterId === chapter.id) return true;
+                    return canonicalizeChapterName(event.chapter) === chapterNameKey;
+                })
+                .map((event) => ({
+                    id: event.id,
+                    title: event.title || 'Untitled Activity',
+                    date: formatActivityDate(event.startDate),
+                    type: (event.eventType === 'match' ? 'Match' : 'Event') as 'Match' | 'Event',
+                    sortKey: new Date(event.startDate).getTime(),
+                }))
+                .sort((a, b) => {
+                    if (Number.isNaN(a.sortKey) && Number.isNaN(b.sortKey)) return 0;
+                    if (Number.isNaN(a.sortKey)) return 1;
+                    if (Number.isNaN(b.sortKey)) return -1;
+                    return a.sortKey - b.sortKey;
+                })
+                .map(({ sortKey, ...activity }) => activity);
+
+            result.set(chapter.id, activities);
+        });
+
+        return result;
+    }, [chapters, events]);
 
     const renderChapterItem = ({ item }: { item: PortalChapter }) => (
         <ChapterCard
             chapter={item}
+            activities={chapterActivitiesMap.get(item.id) || []}
             style={{ marginBottom: 16 }}
-            onPress={() => {
-                navigation.navigate('ChapterDetail', {
-                    id: item.id,
-                    chapterName: item.chapterName,
-                    image: item.image,
-                    localImage: item.localImage,
-                    memberCount: item.teamMemberCount || item.memberCount,
-                    followerCount: item.followerCount,
-                    eventCount: item.eventCount,
-                    matchCount: item.matchCount,
-                    description: item.description,
-                });
-            }}
+            onPress={() => handleViewChapter(item)}
         />
     );
 
@@ -83,19 +195,7 @@ export default function ChaptersScreen() {
         return (
             <GridChapterCard
                 chapter={item}
-                onPress={() => {
-                    navigation.navigate('ChapterDetail', {
-                        id: item.id,
-                        chapterName: item.chapterName,
-                        image: item.image,
-                        localImage: item.localImage,
-                        memberCount: item.teamMemberCount || item.memberCount,
-                        followerCount: item.followerCount,
-                        eventCount: item.eventCount,
-                        matchCount: item.matchCount,
-                        description: item.description,
-                    });
-                }}
+                onPress={() => handleViewChapter(item)}
             />
         );
     };
@@ -107,9 +207,12 @@ export default function ChaptersScreen() {
                 <View style={[styles.headerBackground, { backgroundColor: primaryColor }]} />
                 <View style={[styles.headerContent, isRTL && styles.headerRTL]}>
                     <View style={styles.headerLeft}>
-                        <TouchableOpacity onPress={handleBackPress} style={styles.backButton}>
-                            <SvgXml xml={backArrowSvg} width={6} height={10} style={isRTL && { transform: [{ rotate: '180deg' }] }} />
-                        </TouchableOpacity>
+                        <GlassIconButton
+                            onPress={handleBackPress}
+                            iosSymbol={isRTL ? 'chevron.right' : 'chevron.left'}
+                            androidIcon={isRTL ? 'chevron-forward' : 'chevron-back'}
+                            size={20}
+                        />
                     </View>
                     <Text style={styles.headerTitle}>{t('Chapters')}</Text>
                     <View style={styles.headerRight} />
@@ -119,32 +222,79 @@ export default function ChaptersScreen() {
             {/* Search Bar with View Toggle */}
             <View style={styles.searchContainer}>
                 <View style={[styles.searchRow, isRTL && styles.searchRowRTL]}>
-                    <View style={[styles.searchBar, isRTL && styles.searchBarRTL]}>
-                        <SvgXml xml={searchIconSvg} width={20} height={20} />
-                        <TextInput
-                            style={[styles.searchInput, isRTL && styles.searchInputRTL]}
-                            placeholder={t('Search Chapters .. ')}
-                            placeholderTextColor="#859BAB"
-                            value={searchQuery}
-                            onChangeText={setSearchQuery}
-                        />
-                    </View>
+                    {canUseLiquidGlassInput ? (
+                        <LiquidGlassView style={styles.searchLiquidGlass} effect="regular" interactive>
+                            <View style={[styles.searchBar, styles.searchBarLiquid, isRTL && styles.searchBarRTL]}>
+                                <SvgXml xml={searchIconSvg} width={20} height={20} />
+                                <TextInput
+                                    style={[styles.searchInput, isRTL && styles.searchInputRTL]}
+                                    placeholder={t('Search Chapters .. ')}
+                                    placeholderTextColor="#859BAB"
+                                    value={searchQuery}
+                                    onChangeText={setSearchQuery}
+                                />
+                            </View>
+                        </LiquidGlassView>
+                    ) : (
+                        <View style={[styles.searchBar, isRTL && styles.searchBarRTL]}>
+                            <SvgXml xml={searchIconSvg} width={20} height={20} />
+                            <TextInput
+                                style={[styles.searchInput, isRTL && styles.searchInputRTL]}
+                                placeholder={t('Search Chapters .. ')}
+                                placeholderTextColor="#859BAB"
+                                value={searchQuery}
+                                onChangeText={setSearchQuery}
+                            />
+                        </View>
+                    )}
 
-                    {/* View Toggle Buttons */}
-                    <View style={styles.viewToggle}>
+                    <View style={[styles.viewModeGroup, isRTL && styles.searchRowRTL]}>
                         <TouchableOpacity
-                            style={[styles.viewButton, viewMode === 'list' && styles.viewButtonActive]}
+                            style={[
+                                styles.viewModeButton,
+                                viewMode === 'list' && styles.viewModeButtonActive,
+                            ]}
                             onPress={() => setViewMode('list')}
                             activeOpacity={0.7}
                         >
-                            <SvgXml xml={listViewSvg.replace(/currentColor/g, viewMode === 'list' ? '#FFFFFF' : '#22292F')} width={16} height={16} />
+                            {Platform.OS === 'ios' ? (
+                                <SymbolView
+                                    name={'list.bullet' as SFSymbol}
+                                    size={19}
+                                    type="monochrome"
+                                    tintColor={viewMode === 'list' ? primaryColor : '#22292F'}
+                                />
+                            ) : (
+                                <Ionicons
+                                    name="list"
+                                    size={20}
+                                    color={viewMode === 'list' ? primaryColor : '#22292F'}
+                                />
+                            )}
                         </TouchableOpacity>
+                        <View style={styles.viewModeDivider} />
                         <TouchableOpacity
-                            style={[styles.viewButton, viewMode === 'grid' && styles.viewButtonActive]}
+                            style={[
+                                styles.viewModeButton,
+                                viewMode === 'grid' && styles.viewModeButtonActive,
+                            ]}
                             onPress={() => setViewMode('grid')}
                             activeOpacity={0.7}
                         >
-                            <SvgXml xml={gridViewSvg.replace(/currentColor/g, viewMode === 'grid' ? '#FFFFFF' : '#22292F')} width={16} height={16} />
+                            {Platform.OS === 'ios' ? (
+                                <SymbolView
+                                    name={'square.grid.2x2' as SFSymbol}
+                                    size={19}
+                                    type="monochrome"
+                                    tintColor={viewMode === 'grid' ? primaryColor : '#22292F'}
+                                />
+                            ) : (
+                                <Ionicons
+                                    name="grid-outline"
+                                    size={20}
+                                    color={viewMode === 'grid' ? primaryColor : '#22292F'}
+                                />
+                            )}
                         </TouchableOpacity>
                     </View>
                 </View>
@@ -154,7 +304,14 @@ export default function ChaptersScreen() {
                 contentContainerStyle={styles.scrollContent}
                 showsVerticalScrollIndicator={false}
                 refreshControl={
-                    <RefreshControl refreshing={isLoadingChapters} onRefresh={fetchChapters} tintColor={primaryColor} />
+                    <RefreshControl
+                        refreshing={isLoadingChapters}
+                        onRefresh={() => {
+                            void fetchEvents();
+                            void fetchChapters();
+                        }}
+                        tintColor={primaryColor}
+                    />
                 }
             >
                 {/* Loading state */}
@@ -192,21 +349,9 @@ export default function ChaptersScreen() {
                             </LinearGradient>
                         </View>
                         <TouchableOpacity
-                            style={styles.viewChapterButton}
+                            style={[styles.viewChapterButton, { backgroundColor: primaryColor }]}
                             activeOpacity={0.8}
-                            onPress={() => {
-                                navigation.navigate('ChapterDetail', {
-                                    id: mainChapter.id,
-                                    chapterName: mainChapter.chapterName,
-                                    image: mainChapter.image,
-                                    localImage: mainChapter.localImage,
-                                    memberCount: mainChapter.memberCount,
-                                    followerCount: mainChapter.followerCount,
-                                    eventCount: mainChapter.eventCount,
-                                    matchCount: mainChapter.matchCount,
-                                    description: mainChapter.description,
-                                });
-                            }}
+                            onPress={() => handleViewChapter(mainChapter)}
                         >
                             <Text style={styles.viewChapterButtonText}>{t('View Chapter')}</Text>
                         </TouchableOpacity>
@@ -236,6 +381,8 @@ export default function ChaptersScreen() {
                     </View>
                 )}
             </ScrollView>
+
+
         </View>
     );
 }
@@ -255,7 +402,7 @@ const styles = StyleSheet.create({
     },
     headerBackground: {
         ...StyleSheet.absoluteFillObject,
-        backgroundColor: '#3F52FF',
+        backgroundColor: '#CBD5E1',
         borderBottomLeftRadius: 24,
         borderBottomRightRadius: 24,
     },
@@ -279,13 +426,14 @@ const styles = StyleSheet.create({
         width: 44,
         height: 44,
     },
-    backButton: {
-        width: 34,
-        height: 34,
-        borderRadius: 17,
+    circleButton: {
+        width: 44,
+        height: 44,
+        borderRadius: 22,
         backgroundColor: 'rgba(255, 255, 255, 0.2)',
         alignItems: 'center',
         justifyContent: 'center',
+        overflow: 'hidden',
     },
     headerTitle: {
         fontSize: 18,
@@ -310,13 +458,22 @@ const styles = StyleSheet.create({
         flex: 1,
         flexDirection: 'row',
         alignItems: 'center',
-        backgroundColor: '#F9FAFB',
+        backgroundColor: '#FFFFFF',
         borderRadius: 12,
         paddingHorizontal: 12,
         height: 44,
         borderWidth: 1,
         borderColor: '#D5DDE2',
         gap: 8,
+    },
+    searchLiquidGlass: {
+        flex: 1,
+        borderRadius: 12,
+        overflow: 'hidden',
+    },
+    searchBarLiquid: {
+        backgroundColor: '#FFFFFF',
+        borderColor: 'rgba(255,255,255,0.45)',
     },
     searchBarRTL: {
         flexDirection: 'row-reverse',
@@ -331,25 +488,32 @@ const styles = StyleSheet.create({
     searchInputRTL: {
         textAlign: 'right',
     },
-    viewToggle: {
+    viewModeGroup: {
         flexDirection: 'row',
         alignItems: 'center',
-        gap: 8,
-    },
-    viewButton: {
-        width: 40,
-        height: 40,
-        borderRadius: 10,
-        backgroundColor: '#F9FAFB',
+        height: 36,
+        borderRadius: 18,
+        paddingHorizontal: 2,
         borderWidth: 1,
         borderColor: '#D5DDE2',
+        backgroundColor: '#F5F7FA',
+    },
+    viewModeButton: {
+        width: 40,
+        height: 36,
+        borderRadius: 16,
         alignItems: 'center',
         justifyContent: 'center',
     },
-    viewButtonActive: {
-        backgroundColor: '#3F52FF',
-        borderColor: '#3F52FF',
+    viewModeButtonActive: {
+        backgroundColor: 'transparent',
     },
+    viewModeDivider: {
+        width: 1,
+        height: 18,
+        backgroundColor: '#D5DDE2',
+    },
+
     scrollContent: {
         paddingBottom: 24,
     },
@@ -400,7 +564,7 @@ const styles = StyleSheet.create({
         color: '#D5DDE2',
     },
     viewChapterButton: {
-        backgroundColor: '#3F52FF',
+        backgroundColor: '#CBD5E1',
         borderRadius: 12,
         paddingVertical: 14,
         alignItems: 'center',

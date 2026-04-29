@@ -15,7 +15,7 @@ import { StackNavigationProp } from '@react-navigation/stack';
 import { RootStackParamList } from '../navigation';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLocalization } from '../localization/LocalizationContext';
-import { useTheme } from '../theme/ThemeContext';
+import { useTheme, withAlpha } from '../theme/ThemeContext';
 
 const { width } = Dimensions.get('window');
 
@@ -43,7 +43,7 @@ export default function WelcomeScreen() {
 
             {/* ── Background Layer 1: Top Blue Gradient (147°) ── */}
             <LinearGradient
-                colors={['rgba(63, 82, 255, 0)', '#3F52FF']}
+                colors={[withAlpha(primaryColor, 0), primaryColor]}
                 locations={[0.39, 1.0]}
                 start={{ x: 0.25, y: 0 }}
                 end={{ x: 0.75, y: 1 }}
@@ -193,7 +193,7 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         justifyContent: 'center',
         paddingHorizontal: 12,
-        shadowColor: '#3F52FF',
+        shadowColor: '#000000',
         shadowOffset: { width: 0, height: 4 },
         shadowOpacity: 0.2,
         shadowRadius: 12,
@@ -202,7 +202,7 @@ const styles = StyleSheet.create({
     buttonText: {
         fontSize: 14,
         fontFamily: 'InstrumentSans_700Bold',
-        color: '#3F52FF',
+        color: '#22292F',
     },
 
     /* ── Home Indicator ── */

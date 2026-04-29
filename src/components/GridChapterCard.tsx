@@ -17,7 +17,7 @@ const calendarSmallSvg = `<svg width="12" height="12" viewBox="0 0 12 12" fill="
 
 const trophySmallSvg = `<svg width="12" height="12" viewBox="0 0 12 12" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M4 1H8M4 1C3.44772 1 3 1.44772 3 2V4.5C3 6.15685 4.34315 7.5 6 7.5C7.65685 7.5 9 6.15685 9 4.5V2C9 1.44772 8.55228 1 8 1M4 1V3M8 1V3M6 7.5V11M4 11H8M1.5 3H3M10.5 3H9" stroke="#027A48" stroke-width="1.33" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 
-const getHeartIconSvg = (filled: boolean) => `<svg width="20" height="20" viewBox="0 0 24 24" fill="${filled ? '#3F52FF' : 'none'}" xmlns="http://www.w3.org/2000/svg"><path d="M12.62 20.81C12.28 20.93 11.72 20.93 11.38 20.81C8.48 19.82 2 15.69 2 8.69001C2 5.60001 4.49 3.10001 7.56 3.10001C9.38 3.10001 10.99 3.98001 12 5.34001C13.01 3.98001 14.63 3.10001 16.44 3.10001C19.51 3.10001 22 5.60001 22 8.69001C22 15.69 15.52 19.82 12.62 20.81Z" stroke="${filled ? '#3F52FF' : '#98A2B3'}" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+const getHeartIconSvg = (filled: boolean, primaryColor: string) => `<svg width="20" height="20" viewBox="0 0 24 24" fill="${filled ? primaryColor : 'none'}" xmlns="http://www.w3.org/2000/svg"><path d="M12.62 20.81C12.28 20.93 11.72 20.93 11.38 20.81C8.48 19.82 2 15.69 2 8.69001C2 5.60001 4.49 3.10001 7.56 3.10001C9.38 3.10001 10.99 3.98001 12 5.34001C13.01 3.98001 14.63 3.10001 16.44 3.10001C19.51 3.10001 22 5.60001 22 8.69001C22 15.69 15.52 19.82 12.62 20.81Z" stroke="${filled ? primaryColor : '#98A2B3'}" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 
 
 interface GridChapterCardProps {
@@ -95,14 +95,14 @@ export default function GridChapterCard({ chapter, onPress }: GridChapterCardPro
                 </View>
                 <TouchableOpacity onPress={handleHeartPress} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
                     <Animated.View style={{ transform: [{ scale: scaleAnim }] }}>
-                        <SvgXml xml={getHeartIconSvg(isLiked)} width={20} height={20} />
+                        <SvgXml xml={getHeartIconSvg(isLiked, primaryColor)} width={20} height={20} />
                     </Animated.View>
                 </TouchableOpacity>
             </View>
 
             <View style={styles.badgesGrid}>
                 {/* Members Badge */}
-                <View style={[styles.badge, styles.badgeBlue]}>
+                <View style={[styles.badge, styles.badgeBlue, { backgroundColor: primaryColor }]}>
                     <SvgXml xml={usersIconSvg} width={12} height={12} />
                     <Text style={[styles.badgeText, styles.textWhite]}>
                         {formatCount(chapter.teamMemberCount || chapter.memberCount)}
@@ -193,7 +193,7 @@ const styles = StyleSheet.create({
     },
     // Badge Variants
     badgeBlue: {
-        backgroundColor: '#3F52FF',
+        backgroundColor: '#CBD5E1',
     },
     badgeGray: {
         backgroundColor: '#F2F4F7',

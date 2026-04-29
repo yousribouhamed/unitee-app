@@ -1,10 +1,10 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { View, Text, StyleSheet, TouchableOpacity, ScrollView } from 'react-native';
 import { Host, Button } from '@expo/ui/swift-ui';
 import { frame, clipShape } from '@expo/ui/swift-ui/modifiers';
 import { Event, useData } from '../services/DataContext';
 import { useTheme } from '../theme/ThemeContext';
+import EventFeedCard, { FeedEventCardData } from './EventFeedCard';
 
 type DayMark = 'match' | 'general';
 
@@ -32,17 +32,58 @@ function getEventDateKey(event: Event) {
 
 function isMatchEvent(event: Event) {
     const category = String((event as any).eventType || '').toLowerCase();
-    const title = (event.title || '').toLowerCase();
-    return category.includes('match') || /\bvs\b|match/.test(title);
+    return category.includes('match');
 }
 
 function formatEventTime(dateValue?: string) {
     if (!dateValue) return 'Time TBD';
     if (isDateOnly(dateValue)) return 'All day';
-
     const date = new Date(dateValue);
     if (Number.isNaN(date.getTime())) return 'Time TBD';
     return date.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+}
+
+function formatEventDate(dateValue?: string) {
+    const date = dateValue ? new Date(dateValue) : new Date();
+    if (Number.isNaN(date.getTime())) {
+        return { day: '--', month: '---' };
+    }
+    return {
+        day: date.getDate().toString().padStart(2, '0'),
+        month: date.toLocaleDateString('en-US', { month: 'short' }),
+    };
+}
+
+function getCardImageSource(value?: string) {
+    if (!value) {
+        return require('../assets/event-community-meetup.png');
+    }
+    if (value.startsWith('http://') || value.startsWith('https://')) {
+        return { uri: value };
+    }
+    const portalBase = process.env.EXPO_PUBLIC_PORTAL_URL || process.env.REACT_APP_PORTAL_URL || '';
+    const root = portalBase.replace(/\/api\/?$/, '');
+    return root ? { uri: `${root}${value.startsWith('/') ? '' : '/'}${value}` } : require('../assets/event-community-meetup.png');
+}
+
+function getAbsoluteImageUrl(value?: string) {
+    if (!value) return undefined;
+    if (value.startsWith('http://') || value.startsWith('https://')) return value;
+    const portalBase = process.env.EXPO_PUBLIC_PORTAL_URL || process.env.REACT_APP_PORTAL_URL || '';
+    const root = portalBase.replace(/\/api\/?$/, '');
+    return root ? `${root}${value.startsWith('/') ? '' : '/'}${value}` : undefined;
+}
+
+function splitMatchTeams(title?: string) {
+    const normalized = (title || '').replace(/\s+/g, ' ').trim();
+    const matchSplit = normalized.split(/\s+vs\.?\s+/i);
+    if (matchSplit.length >= 2) {
+        return {
+            team1Name: matchSplit[0].trim(),
+            team2Name: matchSplit.slice(1).join(' vs ').trim(),
+        };
+    }
+    return { team1Name: 'Team A', team2Name: 'Team B' };
 }
 
 export default function CalendarView() {
@@ -119,6 +160,41 @@ export default function CalendarView() {
                 return safeA - safeB;
             });
     }, [events, selectedDateKey]);
+
+    const selectedDayFeedEvents = useMemo<FeedEventCardData[]>(() => {
+        const now = new Date();
+        return selectedDayEvents.map((event) => {
+            const eventDate = new Date(event.startDate);
+            const isPast = !Number.isNaN(eventDate.getTime()) && eventDate < now;
+            const dateParts = formatEventDate(event.startDate);
+            const isMatch = isMatchEvent(event);
+            const teams = splitMatchTeams(event.title);
+
+            return {
+                id: event.id,
+                type: isMatch ? 'vs' : 'image',
+                chapter: event.chapter || 'Chapter',
+                league: event.league,
+                status: isPast ? 'Booked' : 'Upcoming',
+                statusType: isPast ? 'booked' : 'upcoming',
+                image: getCardImageSource(event.image),
+                day: dateParts.day,
+                month: dateParts.month,
+                title: event.title || 'Untitled event',
+                time: formatEventTime(event.startDate),
+                location: event.location || 'Location TBD',
+                startDateISO: event.startDate,
+                description: event.description,
+                attendees: event.attendees,
+                isAttending: Boolean(event.isAttending),
+                maxSignups: event.maxSignups,
+                team1Name: event.teamA || teams.team1Name,
+                team1Logo: getAbsoluteImageUrl(event.teamALogo),
+                team2Name: event.teamB || teams.team2Name,
+                team2Logo: getAbsoluteImageUrl(event.teamBLogo),
+            };
+        });
+    }, [selectedDayEvents]);
 
     const selectedDateLabel = useMemo(() => {
         const date = new Date(currentDate.getFullYear(), currentDate.getMonth(), selectedDate);
@@ -229,29 +305,20 @@ export default function CalendarView() {
                 ) : selectedDayEvents.length === 0 ? (
                     <Text style={styles.emptyEventsText}>No events on this day</Text>
                 ) : (
-                    selectedDayEvents.map((event) => (
-                        <View key={event.id} style={styles.eventCard}>
-                            <View style={styles.dateBox}>
-                                <Text style={styles.dateNumber}>{selectedDate}</Text>
-                                <Text style={styles.dateMonth}>{currentDate.toLocaleDateString('en-US', { month: 'short' })}</Text>
+                    <ScrollView
+                        horizontal
+                        showsHorizontalScrollIndicator={false}
+                        contentContainerStyle={styles.horizontalCardsContent}
+                    >
+                        {selectedDayFeedEvents.map((event) => (
+                            <View key={event.id} style={styles.horizontalCardItem}>
+                                <EventFeedCard
+                                    event={event}
+                                    primaryColor={primaryColor}
+                                />
                             </View>
-                            <View style={styles.eventDetails}>
-                                <Text style={styles.eventTitle}>{event.title || 'Untitled event'}</Text>
-                                <View style={styles.eventMeta}>
-                                    <Ionicons name="time" size={16} color="#859BAB" />
-                                    <Text style={styles.eventTime}>{formatEventTime(event.startDate)}</Text>
-                                </View>
-                                <View style={styles.eventMeta}>
-                                    <Ionicons name="location" size={16} color="#859BAB" />
-                                    <Text style={styles.eventLocation}>{event.location || 'Location TBD'}</Text>
-                                </View>
-                                <View style={styles.eventMeta}>
-                                    <Ionicons name="people" size={16} color="#859BAB" />
-                                    <Text style={styles.eventTickets}>{event.attendees || 0} attendees</Text>
-                                </View>
-                            </View>
-                        </View>
-                    ))
+                        ))}
+                    </ScrollView>
                 )}
             </View>
         </View>
@@ -311,7 +378,7 @@ const styles = StyleSheet.create({
         width: 20,
         height: 11,
         borderRadius: 9999,
-        backgroundColor: '#3F52FF',
+        backgroundColor: '#CBD5E1',
     },
     legendText: {
         fontSize: 12,
@@ -363,7 +430,7 @@ const styles = StyleSheet.create({
     regularDayText: {
         fontSize: 16,
         fontWeight: '500',
-        color: '#3F52FF',
+        color: '#22292F',
     },
     eventDayText: {
         fontSize: 16,
@@ -377,7 +444,7 @@ const styles = StyleSheet.create({
         width: 6,
         height: 6,
         borderRadius: 3,
-        backgroundColor: '#3F52FF',
+        backgroundColor: '#CBD5E1',
     },
 
     eventsSection: {
@@ -395,68 +462,11 @@ const styles = StyleSheet.create({
         fontWeight: '500',
         color: '#859BAB',
     },
-
-    eventCard: {
-        flexDirection: 'row',
-        gap: 12,
-        backgroundColor: '#F9FAFB',
-        borderRadius: 12,
-        borderWidth: 1,
-        borderColor: '#D5DDE2',
-        padding: 12,
-        marginBottom: 12,
+    horizontalCardsContent: {
+        paddingRight: 4,
     },
-    dateBox: {
-        backgroundColor: '#BED7FF',
-        borderRadius: 8,
-        padding: 8,
-        width: 50,
-        height: 50,
-        justifyContent: 'center',
-        alignItems: 'center',
-        gap: 2,
-    },
-    dateNumber: {
-        fontSize: 14,
-        fontWeight: '600',
-        color: '#000000',
-        lineHeight: 16,
-    },
-    dateMonth: {
-        fontSize: 12,
-        fontWeight: '600',
-        color: '#3F52FF',
-        lineHeight: 14,
-    },
-
-    eventDetails: {
-        flex: 1,
-        gap: 4,
-    },
-    eventTitle: {
-        fontSize: 14,
-        fontWeight: '600',
-        color: '#000000',
-        marginBottom: 4,
-    },
-    eventMeta: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 8,
-    },
-    eventTime: {
-        fontSize: 14,
-        fontWeight: '500',
-        color: '#859BAB',
-    },
-    eventLocation: {
-        fontSize: 12,
-        fontWeight: '500',
-        color: '#859BAB',
-    },
-    eventTickets: {
-        fontSize: 12,
-        fontWeight: '500',
-        color: '#859BAB',
+    horizontalCardItem: {
+        width: 324,
+        marginRight: 12,
     },
 });

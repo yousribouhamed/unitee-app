@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import {
     View,
     Text,
@@ -9,28 +9,45 @@ import {
     TextInput,
     Platform,
     Animated,
+    ActivityIndicator,
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import Constants from 'expo-constants';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SvgXml } from 'react-native-svg';
+import { SymbolView } from 'expo-symbols';
 import { Host, ContextMenu, Button as SwiftUIButton } from '@expo/ui/swift-ui';
 import { useLocalization } from '../localization/LocalizationContext';
 import EmptyStateSvg from '../components/EmptyStateSvg';
 import { useTheme } from '../theme/ThemeContext';
-import { useNavigation } from '@react-navigation/native';
+import { useData } from '../services/DataContext';
+import { useNavigation, useRoute } from '@react-navigation/native';
 import { StackNavigationProp } from '@react-navigation/stack';
 import { RootStackParamList } from '../navigation';
 import NewChatBottomSheet from '../components/NewChatBottomSheet';
 
+let LiquidGlassView: any = null;
+let isLiquidGlassSupported = false;
+
+try {
+    const liquidGlass = require('@callstack/liquid-glass');
+    LiquidGlassView = liquidGlass.LiquidGlassView;
+    isLiquidGlassSupported = liquidGlass.isLiquidGlassSupported;
+} catch {
+    // Liquid Glass not available
+}
+
 /* ── SVG Icons ── */
 const searchIconSvg = `<svg width="20" height="20" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M17.5 17.5L13.875 13.875M15.8333 9.16667C15.8333 12.8486 12.8486 15.8333 9.16667 15.8333C5.48477 15.8333 2.5 12.8486 2.5 9.16667C2.5 5.48477 5.48477 2.5 9.16667 2.5C12.8486 2.5 15.8333 5.48477 15.8333 9.16667Z" stroke="#859BAB" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 const filterIconSvg = `<svg width="20" height="20" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M2.5 5H17.5M5.5 10H14.5M8.5 15H11.5" stroke="#859BAB" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
-const plusIconSvg = `<svg width="20" height="20" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M10 4.16667V15.8333M4.16663 10H15.8333" stroke="#1D2939" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
-
 const dotsIconSvg = `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M5 12H5.01M12 12H12.01M19 12H19.01M6 12C6 12.5523 5.55228 13 5 13C4.44772 13 4 12.5523 4 12C4 11.4477 4.44772 11 5 11C5.55228 11 6 11.4477 6 12ZM13 12C13 12.5523 12.5523 13 12 13C11.4477 13 11 12.5523 11 12C11 11.4477 11.4477 11 12 11C12.5523 11 13 11.4477 13 12ZM20 12C20 12.5523 19.5523 13 19 13C18.4477 13 18 12.5523 18 12C18 11.4477 18.4477 11 19 11C19.5523 11 20 11.4477 20 12Z" stroke="#1D2939" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 
 const chevronRightSvg = `<svg width="6" height="10" viewBox="0 0 6 10" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M1 9L5 5L1 1" stroke="#859BAB" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+
+/* ── Event Chat Card SVG Icons ── */
+const eventChatPeopleIconSvg = `<svg viewBox="0 0 12 12" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M4 5.5C5.10457 5.5 6 4.60457 6 3.5C6 2.39543 5.10457 1.5 4 1.5C2.89543 1.5 2 2.39543 2 3.5C2 4.60457 2.89543 5.5 4 5.5Z" stroke="#859BAB" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/><path d="M0.5 10.5V9.5C0.5 8.39543 1.39543 7.5 2.5 7.5H5.5C6.60457 7.5 7.5 8.39543 7.5 9.5V10.5" stroke="#859BAB" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/><path d="M8 1.56C8.87 1.81 9.5 2.59 9.5 3.5C9.5 4.41 8.87 5.19 8 5.44" stroke="#859BAB" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/><path d="M9 7.5C10.1046 7.5 11 8.39543 11 9.5V10.5" stroke="#859BAB" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+const eventChatCalendarIconSvg = `<svg viewBox="0 0 9 10" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M7.5 1H1.5C0.947715 1 0.5 1.44772 0.5 2V8C0.5 8.55228 0.947715 9 1.5 9H7.5C8.05228 9 8.5 8.55228 8.5 8V2C8.5 1.44772 8.05228 1 7.5 1Z" stroke="#859BAB" stroke-width="0.9" stroke-linecap="round" stroke-linejoin="round"/><path d="M6 0V2" stroke="#859BAB" stroke-width="0.9" stroke-linecap="round" stroke-linejoin="round"/><path d="M3 0V2" stroke="#859BAB" stroke-width="0.9" stroke-linecap="round" stroke-linejoin="round"/><path d="M0.5 4H8.5" stroke="#859BAB" stroke-width="0.9" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+const eventChatChevronSvg = `<svg viewBox="0 0 7 12" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M1 1L6 6L1 11" stroke="#C4C4C4" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 
 const chevronDownSvg = `<svg width="10" height="6" viewBox="0 0 10 6" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M1 1L5 5L9 1" stroke="#1D2939" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 
@@ -45,6 +62,18 @@ interface ChatItem {
     avatarUrl: string;
     unread?: boolean;
     unanswered?: boolean;
+}
+
+interface EventChatItem {
+    id: string;
+    title: string;
+    lastMessage: string;
+    lastMessageSender: string;
+    time: string;
+    avatarUrl: string;
+    members: number;
+    dateRange: string;
+    unreadCount: number;
 }
 
 type NavigationProp = StackNavigationProp<RootStackParamList, 'Home'>;
@@ -98,22 +127,89 @@ const MOCK_CHATS: ChatItem[] = [
     },
 ];
 
+/* ── Helpers ── */
+const PORTAL_ROOT = (() => {
+    const base = process.env.EXPO_PUBLIC_PORTAL_URL || process.env.REACT_APP_PORTAL_URL || '';
+    return base.replace(/\/api\/?$/, '');
+})();
+
+function resolveImageUrl(value?: string): string | undefined {
+    if (!value) return undefined;
+    if (value.startsWith('http://') || value.startsWith('https://')) return value;
+    return PORTAL_ROOT ? `${PORTAL_ROOT}${value.startsWith('/') ? '' : '/'}${value}` : undefined;
+}
+
+function formatRelativeTime(dateStr?: string): string {
+    if (!dateStr) return '';
+    const diffMs = Date.now() - new Date(dateStr).getTime();
+    if (diffMs < 0) return 'upcoming';
+    const mins = Math.floor(diffMs / 60000);
+    if (mins < 1) return 'just now';
+    if (mins < 60) return `${mins}m ago`;
+    const hrs = Math.floor(mins / 60);
+    if (hrs < 24) return `${hrs}h ago`;
+    const days = Math.floor(hrs / 24);
+    return `${days}d ago`;
+}
+
+function formatDateRange(startDate?: string, endDate?: string): string {
+    if (!startDate) return '';
+    const start = new Date(startDate);
+    const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const month = monthNames[start.getMonth()];
+    const day = start.getDate();
+    if (!endDate) return `${month} ${day}`;
+    const end = new Date(endDate);
+    if (start.getMonth() === end.getMonth()) {
+        return `${month} ${day}–${end.getDate()}`;
+    }
+    return `${month} ${day} – ${monthNames[end.getMonth()]} ${end.getDate()}`;
+}
+
 export default function ChatScreen() {
     const { t, isRTL } = useLocalization();
-    const { primaryColor } = useTheme();
+    const { primaryColor, chatBackgroundColor } = useTheme();
     const insets = useSafeAreaInsets();
     const navigation = useNavigation<NavigationProp>();
+    const { events, isLoadingEvents, fetchEvents } = useData();
     const [activeTab, setActiveTab] = useState<'private' | 'events' | 'chapters'>('private');
     const [searchQuery, setSearchQuery] = useState('');
     const [quickFilter, setQuickFilter] = useState<'all' | 'unread' | 'unanswered'>('all');
     const [tabsWidth, setTabsWidth] = useState(0);
     const tabIndicatorX = React.useRef(new Animated.Value(0)).current;
-    const [isSelectingChats, setIsSelectingChats] = useState(false);
-    const [isNotificationsMuted, setIsNotificationsMuted] = useState(false);
     const [chatItems, setChatItems] = useState<ChatItem[]>(MOCK_CHATS);
     const [mutedChatIds, setMutedChatIds] = useState<string[]>([]);
     const [isNewChatSheetVisible, setIsNewChatSheetVisible] = useState(false);
+    const searchInputRef = React.useRef<TextInput>(null);
+    const route = useRoute<any>();
     const canUseSwiftUiContextMenu = Platform.OS === 'ios' && Constants.executionEnvironment !== 'storeClient';
+    const canUseLiquidGlassInput = Platform.OS === 'ios' && isLiquidGlassSupported && LiquidGlassView;
+
+    // Fetch events when the Events tab is opened
+    useEffect(() => {
+        if (activeTab === 'events' && events.length === 0 && !isLoadingEvents) {
+            fetchEvents();
+        }
+    }, [activeTab]);
+
+    // Map API events → EventChatItem
+    const eventChats = useMemo<EventChatItem[]>(() => {
+        return events
+            .filter((event) => Boolean(event.dedicatedChatEnabled))
+            .map((event) => ({
+            id: event.id,
+            title: event.title,
+            lastMessage: event.description
+                ? event.description.slice(0, 60)
+                : 'Tap to view event details',
+            lastMessageSender: event.chapter || 'Event',
+            time: formatRelativeTime(event.startDate),
+            avatarUrl: resolveImageUrl(event.image) ?? `https://ui-avatars.com/api/?name=${encodeURIComponent(event.title)}&background=BED7FF&color=fff`,
+            members: event.attendees ?? 0,
+            dateRange: formatDateRange(event.startDate, event.endDate),
+            unreadCount: 0,
+            }));
+    }, [events]);
     const tabOrder: Array<'private' | 'events' | 'chapters'> = ['private', 'events', 'chapters'];
     const activeTabIndex = tabOrder.indexOf(activeTab);
     const tabPillWidth = tabsWidth > 8 ? (tabsWidth - 8) / tabOrder.length : 0;
@@ -128,9 +224,11 @@ export default function ChatScreen() {
         }).start();
     }, [activeTabIndex, tabPillWidth, tabIndicatorX]);
 
-    const markAllAsRead = () => {
-        setChatItems((prev) => prev.map((chat) => ({ ...chat, unread: false })));
-    };
+    React.useEffect(() => {
+        const activation = route.params?.activateSearchAt;
+        if (!activation) return;
+        setTimeout(() => searchInputRef.current?.focus(), 80);
+    }, [route.params?.activateSearchAt]);
 
     const createNewChat = () => {
         const newChat: ChatItem = {
@@ -148,7 +246,7 @@ export default function ChatScreen() {
     };
 
     const filteredChats = chatItems.filter((chat) => {
-        if (activeTab !== 'private') return false; // Placeholder: only show chats for 'Private' tab for now
+        if (activeTab !== 'private') return false;
         const matchesSearch =
             chat.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
             chat.message.toLowerCase().includes(searchQuery.toLowerCase());
@@ -159,6 +257,16 @@ export default function ChatScreen() {
 
         return matchesSearch && matchesQuickFilter;
     });
+
+    const filteredEventChats = useMemo(() => {
+        const q = searchQuery.toLowerCase();
+        if (!q) return eventChats;
+        return eventChats.filter((evt) =>
+            evt.title.toLowerCase().includes(q) ||
+            evt.lastMessage.toLowerCase().includes(q) ||
+            evt.lastMessageSender.toLowerCase().includes(q)
+        );
+    }, [eventChats, searchQuery]);
 
     const muteChat = (chatId: string) => {
         setMutedChatIds((prev) => (prev.includes(chatId) ? prev : [...prev, chatId]));
@@ -231,68 +339,157 @@ export default function ChatScreen() {
         );
     };
 
+    const renderEventChatItem = ({ item }: { item: EventChatItem }) => (
+        <TouchableOpacity
+            style={eventChatStyles.container}
+            activeOpacity={0.7}
+            onPress={() => navigation.navigate('ChatDetail', {
+                id: item.id,
+                name: item.title,
+                avatarUrl: item.avatarUrl,
+                isGroup: true,
+                memberCount: item.members,
+            })}
+        >
+            {/* Avatar */}
+            <View style={eventChatStyles.avatarWrap}>
+                <Image source={{ uri: item.avatarUrl }} style={eventChatStyles.avatar} resizeMode="cover" />
+            </View>
+
+            {/* Content */}
+            <View style={eventChatStyles.content}>
+                {/* Row 1: Title + timestamp */}
+                <View style={eventChatStyles.titleRow}>
+                    <Text style={eventChatStyles.title} numberOfLines={1} ellipsizeMode="tail">
+                        {item.title}
+                    </Text>
+                    <Text style={eventChatStyles.timeAgo}>{item.time}</Text>
+                </View>
+
+                {/* Row 2: Last message + unread badge */}
+                <View style={eventChatStyles.messageRow}>
+                    <Text style={eventChatStyles.lastMessage} numberOfLines={1} ellipsizeMode="tail">
+                        {item.lastMessageSender}: {item.lastMessage}
+                    </Text>
+                    {item.unreadCount > 0 && (
+                        <View style={[eventChatStyles.unreadBadge, { backgroundColor: primaryColor }]}>
+                            <Text style={eventChatStyles.unreadText}>{item.unreadCount}</Text>
+                        </View>
+                    )}
+                </View>
+
+                {/* Row 3: Meta info */}
+                <View style={eventChatStyles.metaRow}>
+                    <View style={eventChatStyles.metaItem}>
+                        <SvgXml xml={eventChatPeopleIconSvg} width={12} height={12} />
+                        <Text style={eventChatStyles.metaText}>{item.members} members</Text>
+                    </View>
+                    <Text style={eventChatStyles.metaDot}>·</Text>
+                    <View style={eventChatStyles.metaItem}>
+                        <SvgXml xml={eventChatCalendarIconSvg} width={9} height={10} />
+                        <Text style={eventChatStyles.metaText}>{item.dateRange}</Text>
+                    </View>
+                </View>
+            </View>
+
+            {/* Chevron */}
+            <View style={eventChatStyles.chevronWrap}>
+                <SvgXml xml={eventChatChevronSvg} width={7} height={12} style={isRTL ? { transform: [{ rotate: '180deg' }] } : undefined} />
+            </View>
+        </TouchableOpacity>
+    );
+
     return (
-        <View style={[styles.container, { paddingTop: insets.top }]}>
+        <View style={[styles.container, { paddingTop: insets.top, backgroundColor: chatBackgroundColor }]}>
             <StatusBar style="dark" />
 
             {/* Header */}
             <View style={[styles.header, isRTL && styles.headerRTL]}>
                 <Text style={styles.headerTitle}>{t('Messages')}</Text>
-                <View style={[styles.headerActions, isRTL && styles.headerActionsRTL]}>
-                    <TouchableOpacity style={styles.moreButton} activeOpacity={0.8} onPress={() => setIsNewChatSheetVisible(true)}>
-                        <SvgXml xml={plusIconSvg} width={20} height={20} />
-                    </TouchableOpacity>
-                    {canUseSwiftUiContextMenu ? (
-                        <Host style={styles.moreButtonHost}>
-                            <ContextMenu activationMethod="singlePress">
-                                <ContextMenu.Items>
-                                    <SwiftUIButton
-                                        systemImage="checkmark.circle"
-                                        onPress={() => setIsSelectingChats((prev) => !prev)}
-                                    >
-                                        {isSelectingChats ? 'Done' : 'Select Chats'}
-                                    </SwiftUIButton>
-                                    <SwiftUIButton
-                                        systemImage={isNotificationsMuted ? 'bell' : 'bell.slash'}
-                                        onPress={() => setIsNotificationsMuted((prev) => !prev)}
-                                    >
-                                        {isNotificationsMuted ? 'Unmute Notifications' : 'Mute Notifications'}
-                                    </SwiftUIButton>
-                                    <SwiftUIButton
-                                        systemImage="checkmark.circle"
-                                        onPress={markAllAsRead}
-                                    >
-                                        Mark All As Read
-                                    </SwiftUIButton>
-                                </ContextMenu.Items>
-                                <ContextMenu.Trigger>
-                                    <TouchableOpacity style={styles.moreButton} activeOpacity={0.8}>
-                                        <SvgXml xml={dotsIconSvg} width={24} height={24} />
-                                    </TouchableOpacity>
-                                </ContextMenu.Trigger>
-                            </ContextMenu>
-                        </Host>
-                    ) : (
-                        <TouchableOpacity style={styles.moreButton} activeOpacity={0.8}>
-                            <SvgXml xml={dotsIconSvg} width={24} height={24} />
+                {canUseLiquidGlassInput ? (
+                    <LiquidGlassView
+                        style={styles.headerActionGlass}
+                        effect="clear"
+                        interactive
+                        colorScheme="light"
+                        tintColor="rgba(240,246,255,0.28)"
+                    >
+                        <View style={[styles.headerActionGroup, isRTL && styles.headerActionGroupRTL]}>
+                            <TouchableOpacity style={styles.headerActionButton} activeOpacity={0.8} onPress={() => searchInputRef.current?.focus()}>
+                                {Platform.OS === 'ios' ? (
+                                    <SymbolView name="magnifyingglass" size={20} type="monochrome" tintColor="#1D2939" />
+                                ) : (
+                                    <SvgXml xml={searchIconSvg} width={20} height={20} />
+                                )}
+                            </TouchableOpacity>
+                            <View style={styles.headerActionDivider} />
+                            <TouchableOpacity
+                                style={styles.headerActionButton}
+                                activeOpacity={0.8}
+                                onPress={() => navigation.navigate('Notifications')}
+                            >
+                                {Platform.OS === 'ios' ? (
+                                    <SymbolView name="bell" size={20} type="monochrome" tintColor="#1D2939" />
+                                ) : (
+                                    <SvgXml xml={dotsIconSvg} width={24} height={24} />
+                                )}
+                            </TouchableOpacity>
+                        </View>
+                    </LiquidGlassView>
+                ) : (
+                    <View style={[styles.headerActionGroup, isRTL && styles.headerActionGroupRTL]}>
+                        <TouchableOpacity style={styles.headerActionButton} activeOpacity={0.8} onPress={() => searchInputRef.current?.focus()}>
+                            {Platform.OS === 'ios' ? (
+                                <SymbolView name="magnifyingglass" size={20} type="monochrome" tintColor="#1D2939" />
+                            ) : (
+                                <SvgXml xml={searchIconSvg} width={20} height={20} />
+                            )}
                         </TouchableOpacity>
-                    )}
-                </View>
+                        <View style={styles.headerActionDivider} />
+                        <TouchableOpacity
+                            style={styles.headerActionButton}
+                            activeOpacity={0.8}
+                            onPress={() => navigation.navigate('Notifications')}
+                        >
+                            {Platform.OS === 'ios' ? (
+                                <SymbolView name="bell" size={20} type="monochrome" tintColor="#1D2939" />
+                            ) : (
+                                <SvgXml xml={dotsIconSvg} width={24} height={24} />
+                            )}
+                        </TouchableOpacity>
+                    </View>
+                )}
             </View>
 
             {/* Search Bar */}
             <View style={styles.searchContainer}>
-                <View style={[styles.searchBar, isRTL && styles.searchBarRTL]}>
-                    <SvgXml xml={searchIconSvg} width={20} height={20} />
-                    <TextInput
-                        style={[styles.searchInput, isRTL && styles.searchInputRTL]}
-                        placeholder={t('Search Messages .. ')}
-                        placeholderTextColor="#859BAB"
-                        value={searchQuery}
-                        onChangeText={setSearchQuery}
-                    />
-                    {/* Removed Quick Filter from Search Bar */}
-                </View>
+                {canUseLiquidGlassInput ? (
+                    <LiquidGlassView style={styles.searchLiquidGlass} effect="regular" interactive>
+                        <View style={[styles.searchBar, styles.searchBarLiquid, isRTL && styles.searchBarRTL]}>
+                            <SvgXml xml={searchIconSvg} width={20} height={20} />
+                            <TextInput
+                                ref={searchInputRef}
+                                style={[styles.searchInput, isRTL && styles.searchInputRTL]}
+                                placeholder={t('Search Messages .. ')}
+                                placeholderTextColor="#859BAB"
+                                value={searchQuery}
+                                onChangeText={setSearchQuery}
+                            />
+                        </View>
+                    </LiquidGlassView>
+                ) : (
+                    <View style={[styles.searchBar, isRTL && styles.searchBarRTL]}>
+                        <SvgXml xml={searchIconSvg} width={20} height={20} />
+                        <TextInput
+                            ref={searchInputRef}
+                            style={[styles.searchInput, isRTL && styles.searchInputRTL]}
+                            placeholder={t('Search Messages .. ')}
+                            placeholderTextColor="#859BAB"
+                            value={searchQuery}
+                            onChangeText={setSearchQuery}
+                        />
+                    </View>
+                )}
             </View>
 
             {/* Quick Filter & Tabs Row */}
@@ -378,7 +575,7 @@ export default function ChatScreen() {
                             {t('Events')}
                         </Text>
                         <View style={styles.tabCountContainer}>
-                            <Text style={[styles.tabCountText, activeTab === 'events' && styles.activeTabCountText, activeTab === 'events' && { color: primaryColor }]}>6</Text>
+                            <Text style={[styles.tabCountText, activeTab === 'events' && styles.activeTabCountText, activeTab === 'events' && { color: primaryColor }]}>{eventChats.length}</Text>
                         </View>
                     </TouchableOpacity>
 
@@ -398,14 +595,31 @@ export default function ChatScreen() {
             </View>
 
             {/* Chat List */}
-            <FlatList
-                data={filteredChats}
-                renderItem={renderItem}
-                keyExtractor={(item) => item.id}
-                contentContainerStyle={styles.listContent}
-                showsVerticalScrollIndicator={false}
-                ListEmptyComponent={activeTab === 'chapters' ? <EmptyState primaryColor={primaryColor} onStartChat={() => setIsNewChatSheetVisible(true)} /> : null}
-            />
+            {activeTab === 'events' ? (
+                isLoadingEvents ? (
+                    <View style={styles.loadingContainer}>
+                        <ActivityIndicator size="large" color={primaryColor} />
+                    </View>
+                ) : (
+                <FlatList
+                    data={filteredEventChats}
+                    renderItem={renderEventChatItem}
+                    keyExtractor={(item) => item.id}
+                    contentContainerStyle={styles.listContent}
+                    showsVerticalScrollIndicator={false}
+                    ListEmptyComponent={<EmptyState primaryColor={primaryColor} onStartChat={() => setIsNewChatSheetVisible(true)} />}
+                />
+                )
+            ) : (
+                <FlatList
+                    data={filteredChats}
+                    renderItem={renderItem}
+                    keyExtractor={(item) => item.id}
+                    contentContainerStyle={styles.listContent}
+                    showsVerticalScrollIndicator={false}
+                    ListEmptyComponent={activeTab === 'chapters' ? <EmptyState primaryColor={primaryColor} onStartChat={() => setIsNewChatSheetVisible(true)} /> : null}
+                />
+            )}
 
             {/* New Chat Bottom Sheet */}
             <NewChatBottomSheet
@@ -448,35 +662,70 @@ const styles = StyleSheet.create({
         fontFamily: 'InstrumentSans_600SemiBold',
         color: '#1D2939',
     },
-    moreButton: {
-        padding: 4,
+    headerActionGroup: {
+        width: 98,
+        height: 44,
+        borderRadius: 22,
+        backgroundColor: 'rgba(255, 255, 255, 0.2)',
+        flexDirection: 'row',
+        alignItems: 'center',
+        overflow: 'hidden',
     },
-    moreButtonHost: {
+    headerActionGlass: {
+        borderRadius: 22,
+        overflow: 'hidden',
+        shadowColor: '#000000',
+        shadowOffset: { width: 0, height: 4 },
+        shadowOpacity: 0.07,
+        shadowRadius: 10,
+        elevation: 3,
+    },
+    headerActionButtonHost: {
         alignItems: 'center',
         justifyContent: 'center',
     },
-    headerActions: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 4,
-    },
-    headerActionsRTL: {
+    headerActionGroupRTL: {
         flexDirection: 'row-reverse',
+    },
+    headerActionButton: {
+        width: 44,
+        height: 44,
+        justifyContent: 'center',
+        alignItems: 'center',
+    },
+    headerActionDivider: {
+        width: StyleSheet.hairlineWidth,
+        height: 22,
+        backgroundColor: 'rgba(255,255,255,0.45)',
+    },
+    plusFallback: {
+        fontSize: 24,
+        lineHeight: 24,
+        color: '#1D2939',
+        fontWeight: '300',
     },
     searchContainer: {
         paddingHorizontal: 16,
         marginBottom: 12,
     },
+    searchLiquidGlass: {
+        borderRadius: 12,
+        overflow: 'hidden',
+    },
     searchBar: {
         flexDirection: 'row',
         alignItems: 'center',
-        backgroundColor: '#F9FAFB',
+        backgroundColor: '#FFFFFF',
         borderRadius: 12,
         paddingHorizontal: 12, // increased horizontal padding
         height: 44, // increased height for better touch target
         borderWidth: 1,
         borderColor: '#D5DDE2',
         gap: 8,
+    },
+    searchBarLiquid: {
+        backgroundColor: '#FFFFFF',
+        borderColor: 'rgba(255,255,255,0.45)',
     },
     searchBarRTL: {
         flexDirection: 'row-reverse',
@@ -553,7 +802,7 @@ const styles = StyleSheet.create({
         color: '#516778',
     },
     activeTabText: {
-        color: '#3F52FF',
+        color: '#22292F',
     },
     tabCountContainer: {
         marginLeft: 8,
@@ -564,11 +813,17 @@ const styles = StyleSheet.create({
         color: '#516778',
     },
     activeTabCountText: {
-        color: '#3F52FF',
+        color: '#22292F',
     },
     listContent: {
         paddingHorizontal: 16,
         paddingBottom: 20,
+    },
+    loadingContainer: {
+        flex: 1,
+        alignItems: 'center',
+        justifyContent: 'center',
+        paddingTop: 48,
     },
     chatItem: {
         flexDirection: 'row',
@@ -666,7 +921,7 @@ const styles = StyleSheet.create({
         textAlign: 'center',
     },
     emptyStateButton: {
-        backgroundColor: '#3F52FF',
+        backgroundColor: '#CBD5E1',
         paddingVertical: 10,
         paddingHorizontal: 16,
         borderRadius: 8,
@@ -678,6 +933,102 @@ const styles = StyleSheet.create({
         color: '#FFFFFF',
         fontSize: 14,
         fontFamily: 'InstrumentSans_600SemiBold',
+    },
+});
+
+/* ── Event Chat Card Styles (Figma node 3567:6364) ── */
+const eventChatStyles = StyleSheet.create({
+    container: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 8,
+        borderRadius: 10,
+        paddingVertical: 10,
+    },
+    avatarWrap: {
+        width: 50,
+        height: 50,
+        borderRadius: 10,
+        overflow: 'hidden',
+        backgroundColor: '#FFFFFF',
+        flexShrink: 0,
+    },
+    avatar: {
+        width: 50,
+        height: 50,
+        borderRadius: 10,
+    },
+    content: {
+        flex: 1,
+        gap: 4,
+        minWidth: 0,
+    },
+    titleRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        gap: 8,
+    },
+    title: {
+        fontSize: 16,
+        fontFamily: 'InstrumentSans_700Bold',
+        color: '#000000',
+        flex: 1,
+    },
+    timeAgo: {
+        fontSize: 14,
+        color: '#919090',
+        flexShrink: 0,
+    },
+    messageRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        gap: 8,
+    },
+    lastMessage: {
+        fontSize: 14,
+        fontWeight: '600',
+        color: '#000000',
+        flex: 1,
+    },
+    unreadBadge: {
+        minWidth: 20,
+        height: 20,
+        borderRadius: 10,
+        alignItems: 'center',
+        justifyContent: 'center',
+        paddingHorizontal: 6,
+        flexShrink: 0,
+    },
+    unreadText: {
+        fontSize: 12,
+        fontWeight: '600',
+        color: '#FFFFFF',
+    },
+    metaRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 8,
+    },
+    metaItem: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 4,
+    },
+    metaText: {
+        fontSize: 12,
+        color: '#859BAB',
+        lineHeight: 18,
+    },
+    metaDot: {
+        fontSize: 16,
+        color: '#859BAB',
+        lineHeight: 24,
+    },
+    chevronWrap: {
+        flexShrink: 0,
+        paddingLeft: 4,
     },
 });
 

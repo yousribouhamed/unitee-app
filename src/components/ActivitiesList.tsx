@@ -11,6 +11,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
+import { useTheme } from '../theme/ThemeContext';
 
 interface Activity {
   id: string;
@@ -33,6 +34,7 @@ export default function ActivitiesList({
   showToggleButton = true,
   containerStyle,
 }: ActivitiesListProps) {
+  const { primaryColor } = useTheme();
   const [isExpanded, setIsExpanded] = useState(initiallyExpanded);
   const [animation] = useState(new Animated.Value(initiallyExpanded ? 1 : 0));
   const [rotateAnimation] = useState(new Animated.Value(initiallyExpanded ? 1 : 0));
@@ -90,11 +92,11 @@ export default function ActivitiesList({
           onPress={toggleExpand}
           activeOpacity={0.7}
         >
-          <Text style={styles.toggleText}>
+          <Text style={[styles.toggleText, { color: primaryColor }]}>
             {isExpanded ? 'Hide Activities' : 'View Activities'}
           </Text>
           <Animated.View style={{ transform: [{ rotate: spin }] }}>
-            <Ionicons name="chevron-down" size={20} color="#3F52FF" />
+            <Ionicons name="chevron-down" size={20} color={primaryColor} />
           </Animated.View>
         </TouchableOpacity>
       )}
@@ -182,7 +184,7 @@ const styles = StyleSheet.create({
     fontFamily: 'InstrumentSans_600SemiBold',
     fontSize: 14,
     lineHeight: 17,
-    color: '#3F52FF',
+    color: '#22292F',
     textAlign: 'center',
   },
   listContainer: {

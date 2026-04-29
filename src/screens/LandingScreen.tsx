@@ -10,7 +10,6 @@ import { BlurView } from 'expo-blur';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Host, ContextMenu, Button as SwiftUIButton } from '@expo/ui/swift-ui';
 import { useLocalization } from '../localization/LocalizationContext';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useTheme } from '../theme/ThemeContext';
 
 import LoginBottomSheet from '../components/LoginBottomSheet';
@@ -41,28 +40,6 @@ export default function LandingScreen() {
 
     const canUseSwiftUiContextMenu = Platform.OS === 'ios';
     const languageLabel = language === 'ar' ? t('العربية') : t('English');
-    const REMEMBER_ME_KEY = '@unite/remember_me';
-
-    React.useEffect(() => {
-        let isMounted = true;
-
-        const restoreRememberedSession = async () => {
-            try {
-                const remembered = await AsyncStorage.getItem(REMEMBER_ME_KEY);
-                if (isMounted && remembered === 'true') {
-                    navigation.replace('Home');
-                }
-            } catch {
-                // Ignore storage failures and keep default flow.
-            }
-        };
-
-        void restoreRememberedSession();
-
-        return () => {
-            isMounted = false;
-        };
-    }, [navigation]);
 
     return (
         <View style={styles.container}>
@@ -183,7 +160,7 @@ export default function LandingScreen() {
                                                         {item.label}
                                                     </Text>
                                                     {language === item.value && (
-                                                        <Ionicons name="checkmark" size={14} color="#4e6aff" />
+                                                        <Ionicons name="checkmark" size={14} color={primaryColor} />
                                                     )}
                                                 </TouchableOpacity>
                                             ))}
@@ -245,23 +222,13 @@ export default function LandingScreen() {
             <LoginBottomSheet
                 isVisible={isLoginVisible}
                 onClose={() => setIsLoginVisible(false)}
-                onLogin={async (rememberMe) => {
-                    try {
-                        if (rememberMe) {
-                            await AsyncStorage.setItem(REMEMBER_ME_KEY, 'true');
-                        } else {
-                            await AsyncStorage.removeItem(REMEMBER_ME_KEY);
-                        }
-                    } catch {
-                        // Ignore storage errors and continue login flow.
-                    }
+                onLogin={async (_rememberMe) => {
                     setIsLoginVisible(false);
-                    navigation.replace('Home');
+                    navigation.reset({ index: 0, routes: [{ name: 'Home' }] });
                 }}
                 onSignUp={() => {
-                    // Navigate to Sign Up (Placeholder for now, maybe same as Login for demo)
                     setIsLoginVisible(false);
-                    navigation.navigate('Login');
+                    navigation.navigate('GetStarted');
                 }}
                 onPhoneSignIn={() => {
                     setIsLoginVisible(false);
@@ -391,7 +358,7 @@ const styles = StyleSheet.create({
         gap: 12,
     },
     primaryButton: {
-        backgroundColor: '#4e6aff', // Primary Blue
+        backgroundColor: '#D5DDE2',
         width: '100%',
         height: 44,
         borderRadius: 8,

@@ -523,7 +523,7 @@ const styles = StyleSheet.create({
         color: '#668091',
     },
     activeTabText: {
-        color: '#3F52FF',
+        color: '#22292F',
         fontFamily: 'InstrumentSans_600SemiBold',
     },
     section: {
@@ -646,11 +646,11 @@ const styles = StyleSheet.create({
     },
     progressBarFill: {
         height: '100%',
-        backgroundColor: '#3F52FF',
+        backgroundColor: '#CBD5E1',
         borderRadius: 3,
     },
     ticketBadge: {
-        backgroundColor: '#3F52FF',
+        backgroundColor: '#CBD5E1',
         paddingHorizontal: 10,
         paddingVertical: 4,
         borderRadius: 12,
@@ -681,7 +681,7 @@ const styles = StyleSheet.create({
         borderTopColor: '#ECEFF2',
     },
     bookButton: {
-        backgroundColor: '#3F52FF',
+        backgroundColor: '#CBD5E1',
         height: 48, // Standard touch target
         borderRadius: 12,
         justifyContent: 'center',

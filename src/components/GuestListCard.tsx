@@ -1,6 +1,7 @@
 import React from 'react';
 import { View, Text, StyleSheet, Image, ViewStyle, Dimensions, StyleProp } from 'react-native';
 import { SvgXml } from 'react-native-svg';
+import { useTheme } from '../theme/ThemeContext';
 
 /* ── SVG Icons ── */
 const mapPinSvg = `<svg width="12" height="12" viewBox="0 0 12 12" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M6 6.5C6.82843 6.5 7.5 5.82843 7.5 5C7.5 4.17157 6.82843 3.5 6 3.5C5.17157 3.5 4.5 4.17157 4.5 5C4.5 5.82843 5.17157 6.5 6 6.5Z" stroke="#6F8388" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/><path d="M9.5 5C9.5 8.5 6 11.5 6 11.5C6 11.5 2.5 8.5 2.5 5C2.5 3.067 4.067 1.5 6 1.5C7.933 1.5 9.5 3.067 9.5 5Z" stroke="#6F8388" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
@@ -12,6 +13,7 @@ interface GuestListCardProps {
 }
 
 export default function GuestListCard({ style }: GuestListCardProps) {
+    const { primaryColor } = useTheme();
     return (
         <View style={[styles.cardContainer, style]}>
             {/* Header Image Area */}
@@ -42,7 +44,7 @@ export default function GuestListCard({ style }: GuestListCardProps) {
                 {/* Badges Row */}
                 <View style={styles.badgesRow}>
                     <View style={[styles.badge, styles.badgeDarkBlue]} />
-                    <View style={[styles.badge, styles.badgePrimary]} />
+                    <View style={[styles.badge, styles.badgePrimary, { backgroundColor: primaryColor }]} />
                     <View style={[styles.badge, styles.badgeGray]} />
                 </View>
 
@@ -141,7 +143,7 @@ const styles = StyleSheet.create({
     },
     badgePrimary: {
         width: 45,
-        backgroundColor: '#3F52FF', // Primary 500
+        backgroundColor: '#CBD5E1',
     },
     badgeGray: {
         flex: 1, // Fill remaining space or specific width from Figma (102px)

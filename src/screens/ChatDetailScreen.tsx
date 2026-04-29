@@ -14,6 +14,7 @@ import {
     Easing,
     Keyboard,
     KeyboardEvent,
+    ActivityIndicator,
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -52,6 +53,14 @@ import { useLocalization } from '../localization/LocalizationContext';
 import { useTheme } from '../theme/ThemeContext';
 import { SwipeableMessageBubbleV2 } from '../components/SwipeableMessageBubbleV2';
 import ChatEmptyState from '../components/ChatEmptyState';
+import { useAuth } from '../services/AuthContext';
+import {
+    fetchEventMessages,
+    sendEventMessage,
+    subscribeToEventMessages,
+    unsubscribeFromEventMessages,
+    type EventMessage,
+} from '../services/eventChatService';
 
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
@@ -90,6 +99,8 @@ interface Message {
     isSent: boolean;
     status: MessageStatus;
     isNew?: boolean;
+    senderName?: string;
+    senderAvatar?: string;
     replyTo?: {
         id: string;
         text: string;
@@ -182,11 +193,13 @@ const AnimatedMessageBubble = ({
     primaryColor,
     isRTL,
     onSwipeToReply,
+    isGroup,
 }: {
     message: Message;
     primaryColor: string;
     isRTL: boolean;
     onSwipeToReply: (id: string, text: string, sender: string) => void;
+    isGroup?: boolean;
 }) => {
     // Animation values
     const scaleAnim = useRef(new RNAnimated.Value(message.isNew ? 0 : 1)).current;
@@ -349,12 +362,28 @@ const AnimatedMessageBubble = ({
         );
     }
 
+    const senderLabel = message.senderName || 'Member';
+
     return (
         <RNAnimated.View style={[styles.receivedMessageContainer, isRTL && styles.receivedMessageContainerRTL, animatedStyle]}>
+            {isGroup && (
+                <View style={[styles.groupSenderRow, isRTL && styles.groupSenderRowRTL]}>
+                    {message.senderAvatar ? (
+                        <Image source={{ uri: message.senderAvatar }} style={styles.groupSenderAvatar} />
+                    ) : (
+                        <View style={[styles.groupSenderAvatarPlaceholder, { backgroundColor: primaryColor + '33' }]}>
+                            <Text style={[styles.groupSenderAvatarInitial, { color: primaryColor }]}>
+                                {senderLabel.charAt(0).toUpperCase()}
+                            </Text>
+                        </View>
+                    )}
+                    <Text style={[styles.groupSenderName, { color: primaryColor }]}>{senderLabel}</Text>
+                </View>
+            )}
             <SwipeableMessageBubbleV2
                 messageId={message.id}
                 messageText={message.text}
-                senderName="Red Radisson"
+                senderName={senderLabel}
                 isSent={false}
                 primaryColor={primaryColor}
                 onSwipeToReply={onSwipeToReply}
@@ -374,9 +403,11 @@ export default function ChatDetailScreen() {
     const route = useRoute<ChatDetailRouteProp>();
     const insets = useSafeAreaInsets();
     const { t, isRTL } = useLocalization();
-    const { primaryColor } = useTheme();
+    const { primaryColor, chatBackgroundColor } = useTheme();
+    const { user } = useAuth();
     const [message, setMessage] = useState('');
-    const [messages, setMessages] = useState<Message[]>(MOCK_MESSAGES);
+    const [messages, setMessages] = useState<Message[]>([]);
+    const [isLoadingMessages, setIsLoadingMessages] = useState(false);
     const [replyingTo, setReplyingTo] = useState<{ id: string; text: string; sender: string } | null>(null);
     const flatListRef = useRef<FlatList>(null);
     const [keyboardHeight, setKeyboardHeight] = useState(0);
@@ -406,13 +437,70 @@ export default function ChatDetailScreen() {
 
 
 
-    const { name = 'Red Radisson', avatarUrl, isOnline = true } = route.params || {};
+    const {
+        id: chatId,
+        name = 'Group Chat',
+        avatarUrl,
+        isOnline = false,
+        isGroup = false,
+        memberCount,
+    } = route.params || {};
+
+    // Helper: convert EventMessage → Message
+    const toMessage = useCallback((em: EventMessage): Message => ({
+        id: em.id,
+        text: em.text,
+        timestamp: new Date(em.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        isSent: em.user_id === (user?.id ?? ''),
+        status: 'read' as const,
+        senderName: em.sender_name,
+        senderAvatar: em.sender_avatar,
+    }), [user?.id]);
+
+    // Load initial messages and subscribe to real-time updates for group chats
+    useEffect(() => {
+        if (!isGroup || !chatId) {
+            // Private chat — keep mock messages for now
+            setMessages(MOCK_MESSAGES);
+            setTimeout(() => flatListRef.current?.scrollToEnd({ animated: false }), 100);
+            return;
+        }
+
+        let channel: ReturnType<typeof subscribeToEventMessages> | null = null;
+
+        const load = async () => {
+            setIsLoadingMessages(true);
+            const fetched = await fetchEventMessages(chatId);
+            setMessages(fetched.map(toMessage));
+            setIsLoadingMessages(false);
+            setTimeout(() => flatListRef.current?.scrollToEnd({ animated: false }), 100);
+        };
+
+        load();
+
+        // Real-time: append incoming messages that aren't from the current user
+        // (our own sent messages are appended optimistically in handleSend)
+        channel = subscribeToEventMessages(chatId, (newMsg) => {
+            if (newMsg.user_id === (user?.id ?? '')) return; // skip own echo
+            setMessages((prev) => {
+                // Deduplicate by id
+                if (prev.some((m) => m.id === newMsg.id)) return prev;
+                return [...prev, { ...toMessage(newMsg), isNew: true }];
+            });
+        });
+
+        return () => {
+            if (channel) unsubscribeFromEventMessages(channel);
+        };
+    }, [chatId, isGroup]);
 
     useEffect(() => {
-        setTimeout(() => {
-            flatListRef.current?.scrollToEnd({ animated: false });
-        }, 100);
-    }, []);
+        if (!isGroup) {
+            setTimeout(() => {
+                flatListRef.current?.scrollToEnd({ animated: false });
+            }, 100);
+        }
+    }, [isGroup]);
 
     // Keyboard event listeners
     useEffect(() => {
@@ -466,15 +554,16 @@ export default function ChatDetailScreen() {
     }, []);
 
 
-    const handleSend = useCallback(() => {
+    const handleSend = useCallback(async () => {
         if (!message.trim()) return;
 
         const messageText = message.trim();
-        const newMessageId = Date.now().toString();
+        const tempId = `temp_${Date.now()}`;
 
-        const newMessage: Message = {
-            id: Date.now().toString(),
-            text: message.trim(),
+        // Optimistically add the message immediately
+        const optimisticMsg: Message = {
+            id: tempId,
+            text: messageText,
             timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
             isSent: true,
             isNew: true,
@@ -482,46 +571,55 @@ export default function ChatDetailScreen() {
             replyTo: replyingTo || undefined,
         };
 
-        setMessages((prev) => [...prev, newMessage]);
+        setMessages((prev) => [...prev, optimisticMsg]);
         setMessage('');
         setReplyingTo(null);
 
-        // Scroll to show new message - ensure visibility even with keyboard open
-        // Immediate scroll without animation to start
         flatListRef.current?.scrollToEnd({ animated: false });
-
-        // Animated scroll with delays
         const scrollDelay = isKeyboardVisible ? 400 : 100;
-
-        // First animated scroll
         requestAnimationFrame(() => {
-            setTimeout(() => {
-                flatListRef.current?.scrollToEnd({ animated: true });
-            }, scrollDelay);
+            setTimeout(() => flatListRef.current?.scrollToEnd({ animated: true }), scrollDelay);
         });
+        setTimeout(() => flatListRef.current?.scrollToEnd({ animated: true }), scrollDelay + 300);
 
-        // Second scroll attempt for keyboard adjustment - ensures visibility
-        setTimeout(() => {
-            flatListRef.current?.scrollToEnd({ animated: true });
-        }, scrollDelay + 300);
+        if (isGroup && chatId && user) {
+            // Send to Supabase — replace temp message with real one on success
+            const sent = await sendEventMessage({
+                eventId: chatId,
+                userId: user.id,
+                senderName: user.user_metadata?.full_name || user.email || 'You',
+                senderAvatar: user.user_metadata?.avatar_url,
+                text: messageText,
+            });
 
-        // Simulate status changes
-        setTimeout(() => {
-            setMessages((prev) =>
-                prev.map((m) =>
-                    m.id === newMessageId ? { ...m, status: 'sent' } : m
-                )
-            );
-
-            setTimeout(() => {
+            if (sent) {
                 setMessages((prev) =>
                     prev.map((m) =>
-                        m.id === newMessageId ? { ...m, status: 'read' } : m
+                        m.id === tempId
+                            ? { ...toMessage(sent), isNew: false, status: 'sent' as const }
+                            : m
                     )
                 );
-            }, 1500);
-        }, 1000);
-    }, [message]);
+            } else {
+                // Mark as failed if send errors
+                setMessages((prev) =>
+                    prev.map((m) => (m.id === tempId ? { ...m, status: 'sent' as const } : m))
+                );
+            }
+        } else {
+            // Private chat — simulate status changes
+            setTimeout(() => {
+                setMessages((prev) =>
+                    prev.map((m) => (m.id === tempId ? { ...m, status: 'sent' as const } : m))
+                );
+                setTimeout(() => {
+                    setMessages((prev) =>
+                        prev.map((m) => (m.id === tempId ? { ...m, status: 'read' as const } : m))
+                    );
+                }, 1500);
+            }, 1000);
+        }
+    }, [message, isGroup, chatId, user, replyingTo, isKeyboardVisible, toMessage]);
 
     const renderMessage = ({ item }: { item: Message }) => {
         return (
@@ -530,6 +628,7 @@ export default function ChatDetailScreen() {
                 primaryColor={primaryColor}
                 isRTL={isRTL}
                 onSwipeToReply={handleSwipeToReply}
+                isGroup={isGroup}
             />
         );
     };
@@ -556,14 +655,14 @@ export default function ChatDetailScreen() {
     return (
         <KeyboardAvoidingView
             behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-            style={styles.container}
+            style={[styles.container, { backgroundColor: chatBackgroundColor }]}
             enabled
             keyboardVerticalOffset={0}
         >
             <StatusBar style="dark" />
 
             {/* Header */}
-            <View style={[styles.header, { paddingTop: insets.top + 8 }]}>
+            <View style={[styles.header, { paddingTop: insets.top + 8, backgroundColor: chatBackgroundColor }]}>
                 <View style={[styles.headerContent, isRTL && styles.headerContentRTL]}>
                     {/* Swift UI Circular Back Button */}
                     {Platform.OS === 'ios' && Constants.executionEnvironment !== 'storeClient' && Host && Button ? (
@@ -594,14 +693,20 @@ export default function ChatDetailScreen() {
                     <View style={[styles.userInfo, isRTL && styles.userInfoRTL]}>
                         <Image
                             source={{
-                                uri: avatarUrl || 'https://ui-avatars.com/api/?name=Red+Radisson&background=FFD7BE&color=fff'
+                                uri: avatarUrl || `https://ui-avatars.com/api/?name=${encodeURIComponent(name)}&background=BED7FF&color=fff`
                             }}
                             style={styles.avatar}
                         />
                         <View style={styles.userTextInfo}>
-                            <Text style={styles.userName}>{name}</Text>
-                            {isOnline && (
-                                <Text style={styles.onlineStatus}>{t('Online')}</Text>
+                            <Text style={styles.userName} numberOfLines={1}>{name}</Text>
+                            {isGroup ? (
+                                memberCount != null && memberCount > 0 ? (
+                                    <Text style={styles.memberCountStatus}>{memberCount} {t('members')}</Text>
+                                ) : null
+                            ) : (
+                                isOnline && (
+                                    <Text style={styles.onlineStatus}>{t('Online')}</Text>
+                                )
                             )}
                         </View>
                     </View>
@@ -657,6 +762,11 @@ export default function ChatDetailScreen() {
 
             {/* Messages List Container */}
             <View style={{ flex: 1, minHeight: 0 }}>
+                {isLoadingMessages ? (
+                    <View style={styles.messagesLoading}>
+                        <ActivityIndicator size="large" color={primaryColor} />
+                    </View>
+                ) : (
                 <FlatList
                     ref={flatListRef}
                     data={messages}
@@ -677,11 +787,8 @@ export default function ChatDetailScreen() {
                     keyboardDismissMode="none"
                     scrollEnabled
                     onContentSizeChange={() => {
-                        // Auto-scroll to bottom when content size changes
-                        // Ensure latest message is visible even with keyboard open
                         const lastMessage = messages[messages.length - 1];
                         if (lastMessage?.isSent || lastMessage?.isNew) {
-                            // Use requestAnimationFrame to ensure layout is complete
                             requestAnimationFrame(() => {
                                 flatListRef.current?.scrollToEnd({ animated: true });
                             });
@@ -695,6 +802,7 @@ export default function ChatDetailScreen() {
                         />
                     }
                 />
+                )}
             </View>
 
 
@@ -931,6 +1039,49 @@ const styles = StyleSheet.create({
         fontFamily: 'InstrumentSans_600SemiBold',
         color: '#1BCC5D',
         lineHeight: 18,
+    },
+    memberCountStatus: {
+        fontSize: 13,
+        fontFamily: 'InstrumentSans_500Medium',
+        color: '#859BAB',
+        lineHeight: 18,
+    },
+    messagesLoading: {
+        flex: 1,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    groupSenderRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 6,
+        marginBottom: 4,
+        paddingLeft: 2,
+    },
+    groupSenderRowRTL: {
+        flexDirection: 'row-reverse',
+        paddingLeft: 0,
+        paddingRight: 2,
+    },
+    groupSenderAvatar: {
+        width: 20,
+        height: 20,
+        borderRadius: 10,
+    },
+    groupSenderAvatarPlaceholder: {
+        width: 20,
+        height: 20,
+        borderRadius: 10,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    groupSenderAvatarInitial: {
+        fontSize: 10,
+        fontFamily: 'InstrumentSans_700Bold',
+    },
+    groupSenderName: {
+        fontSize: 12,
+        fontFamily: 'InstrumentSans_600SemiBold',
     },
     moreButton: {
         width: 34,

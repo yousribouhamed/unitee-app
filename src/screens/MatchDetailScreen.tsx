@@ -1,24 +1,34 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
     View,
     Text,
     StyleSheet,
     Image,
     TouchableOpacity,
-    ScrollView,
-    Pressable,
+    Animated,
     Platform,
+    Share,
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { SvgXml } from 'react-native-svg';
-import { LinearGradient } from 'expo-linear-gradient';
-import { useNavigation } from '@react-navigation/native';
+import MaskedView from '@react-native-masked-view/masked-view';
 import { BlurView } from 'expo-blur';
+import { LinearGradient } from 'expo-linear-gradient';
+import { easeGradient } from 'react-native-easing-gradient';
+import { GlassView } from 'expo-glass-effect';
+import { Host, Button } from '@expo/ui/swift-ui';
+import { frame, clipShape } from '@expo/ui/swift-ui/modifiers';
+import { useNavigation, useRoute } from '@react-navigation/native';
+import { StackNavigationProp } from '@react-navigation/stack';
+import { RootStackParamList } from '../navigation';
 import { useLocalization } from '../localization/LocalizationContext';
 import { useData } from '../services/DataContext';
+import apiService from '../services/api';
 import TicketBottomSheet from '../components/TicketBottomSheet';
+import { replacePrimaryColor, useTheme } from '../theme/ThemeContext';
+import { fetchTeamLogoFromWebsite } from '../utils/teamLogo';
 
 /* ── SVG Icons ── */
 const backArrowSvg = `<svg viewBox="0 0 6 10" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M4.75 8.75L0.75 4.75L4.75 0.75" stroke="white" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
@@ -33,96 +43,322 @@ const ticketCheckSvg = `<svg viewBox="0 0 15 11" fill="none" xmlns="http://www.w
 
 const externalLinkSvg = `<svg viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M6 2H3C2.45 2 2 2.45 2 3V13C2 13.55 2.45 14 3 14H13C13.55 14 14 13.55 14 13V10M10 2H14V6M14 2L7 9" stroke="#668091" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 
-const tagIconSvg = `<svg viewBox="0 0 10 10" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M3.94 2.48C4.06 2.48 4.15 2.39 4.15 2.28C4.15 2.16 4.06 2.07 3.94 2.07C3.83 2.07 3.73 2.16 3.73 2.28C3.73 2.39 3.83 2.48 3.94 2.48Z" fill="#D8E6FF"/><path d="M0.4 2.48V5.06C0.4 5.28 0.49 5.49 0.64 5.64L3.44 8.44C3.61 8.61 3.84 8.72 4.09 8.73C4.33 8.75 4.58 8.67 4.77 8.52M5.06 0.4C5.28 0.4 5.49 0.49 5.64 0.64L8.44 3.44C8.53 3.53 8.61 3.64 8.66 3.77C8.71 3.89 8.74 4.02 8.74 4.15C8.74 4.28 8.71 4.41 8.66 4.53C8.61 4.66 8.53 4.77 8.44 4.86L6.53 6.77C6.43 6.87 6.32 6.94 6.2 6.99C6.08 7.04 5.95 7.07 5.82 7.07C5.68 7.07 5.55 7.04 5.43 6.99C5.31 6.94 5.2 6.87 5.11 6.77L2.31 3.98C2.15 3.82 2.07 3.61 2.07 3.39V0.82C2.07 0.71 2.11 0.6 2.19 0.52C2.27 0.44 2.37 0.4 2.48 0.4H5.06ZM4.15 2.28C4.15 2.39 4.06 2.48 3.94 2.48C3.83 2.48 3.73 2.39 3.73 2.28C3.73 2.16 3.83 2.07 3.94 2.07C4.06 2.07 4.15 2.16 4.15 2.28Z" stroke="#D8E6FF" stroke-width="0.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 
 const trophySvg = `<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M6.5 5H5C3.9 5 3 5.9 3 7C3 8.1 3.9 9 5 9H6.5M17.5 5H19C20.1 5 21 5.9 21 7C21 8.1 20.1 9 19 9H17.5M6.5 5H17.5M6.5 5C6.5 2 8.5 2 12 2C15.5 2 17.5 2 17.5 5M6.5 5V10C6.5 13 9 15 12 15C15 15 17.5 13 17.5 10V5M12 15V19M8 22H16M8 22V19H16V22M8 22H16" stroke="#22292F" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 
 /* ── Tab labels ── */
 const TABS = ['Overview', 'Slido'];
 
-// Placeholder event ID for static match
-const STATIC_MATCH_EVENT_ID = 'static-match-al-nassr-vs-al-hilal';
+const isDateOnly = (value?: string) => Boolean(value && /^\d{4}-\d{2}-\d{2}$/.test(value));
+
+const parseEventDate = (value?: string): Date | undefined => {
+    if (!value) return undefined;
+    if (isDateOnly(value)) {
+        const [year, month, day] = value.split('-').map(Number);
+        return new Date(year, month - 1, day);
+    }
+    const parsed = new Date(value);
+    return Number.isNaN(parsed.getTime()) ? undefined : parsed;
+};
+
+const getTimezoneShort = (date: Date) => {
+    try {
+        const formatted = new Intl.DateTimeFormat('en-US', { timeZoneName: 'short' }).format(date);
+        const parts = formatted.split(' ');
+        return parts[parts.length - 1] || 'UTC';
+    } catch {
+        return 'UTC';
+    }
+};
+
+const defaultMatchHeroImage = require('../../assets/onboarding_bg.png');
 
 export default function MatchDetailScreen() {
     const insets = useSafeAreaInsets();
-    const navigation = useNavigation();
+    const navigation = useNavigation<StackNavigationProp<RootStackParamList>>(); // Typed navigation
+    const route = useRoute<any>(); // Get route params
     const [activeTab, setActiveTab] = useState(0);
     const [isTicketSheetVisible, setIsTicketSheetVisible] = useState(false);
     const { t, isRTL } = useLocalization();
+    const { primaryColor } = useTheme();
     const { events, setEventAttendance } = useData();
+    const canUseSwiftUiBackButton = Platform.OS === 'ios';
     const tabs = TABS.map((tab) => t(tab));
-    
-    // Get event from context or use defaults
-    const eventFromContext = events.find(e => e.id === STATIC_MATCH_EVENT_ID);
-    
-    // Ticket availability data - from context if available, otherwise static defaults
-    const maxSignups = eventFromContext?.maxSignups ?? 500;
-    const currentAttendees = eventFromContext?.attendees ?? 125;
-    const hasBooked = eventFromContext?.isAttending ?? false;
-    const ticketsAvailable = Math.max(0, maxSignups - currentAttendees);
-    const ticketRatio = Math.max(0, Math.min(1, currentAttendees / maxSignups));
+
+    // Get params
+    const params = route.params || {};
+    const eventId = params.id as string | undefined;
+    const resolvedEventId = eventId || events.find((event) => event.title === params.title)?.id;
+    const eventFromContext =
+        events.find((event) => event.id === resolvedEventId) ||
+        events.find((event) => event.title === params.title);
+
+    const getAbsoluteImageUrl = React.useCallback((value?: string) => {
+        if (!value) return undefined;
+        if (value.startsWith('http://') || value.startsWith('https://')) return value;
+        const portalBase = process.env.EXPO_PUBLIC_PORTAL_URL || process.env.REACT_APP_PORTAL_URL || '';
+        const root = portalBase.replace(/\/api\/?$/, '');
+        return root ? `${root}${value.startsWith('/') ? '' : '/'}${value}` : undefined;
+    }, []);
+
+    // Dynamic Data with fallbacks
+    const title = params.title || eventFromContext?.title || t('Al Nassr vs Al Hilal - Derby Match');
+    const teamA = params.teamA || eventFromContext?.teamA || t('Al Nassr');
+    const teamB = params.teamB || eventFromContext?.teamB || t('Al-Hilal');
+    const chapter = params.chapter || t('Riyadh Chapter');
+    const [websiteDescription, setWebsiteDescription] = useState<string | undefined>(
+        eventFromContext?.description || params.description,
+    );
+    const description =
+        websiteDescription ||
+        eventFromContext?.description ||
+        params.description ||
+        t('No match description available yet.');
+    const startDateISO = params.startDateISO || eventFromContext?.startDate;
+    const parsedStartDate = parseEventDate(startDateISO);
+    const timezoneLabel = getTimezoneShort(parsedStartDate || new Date());
+    const routeTime = params.time as string | undefined;
+    const formattedTimeFromDate = parsedStartDate
+        ? parsedStartDate.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
+        : undefined;
+
+    // Date formatting logic similar to Home
+    const dateStr = parsedStartDate
+        ? parsedStartDate.toLocaleDateString('en-US', {
+            weekday: 'long',
+            month: 'long',
+            day: 'numeric',
+            year: 'numeric',
+        })
+        : params.date || t('Thursday, July 17, 2025');
+    const baseTime = routeTime || formattedTimeFromDate || 'Time TBD';
+    const timeStr =
+        /\b(?:GMT|UTC)\b/i.test(baseTime) || /all day/i.test(baseTime)
+            ? baseTime
+            : `${baseTime} (${timezoneLabel})`;
+    const locationStr = params.location || t('Kingdom Arena, Riyadh');
+    const toImageSource = React.useCallback((value?: unknown) => {
+        if (!value) return undefined;
+        if (typeof value === 'number') return value;
+        if (typeof value === 'object') {
+            const uri = (value as { uri?: string }).uri;
+            if (uri && uri.trim().length > 0) return value;
+            return undefined;
+        }
+        if (typeof value === 'string') {
+            const absolute = getAbsoluteImageUrl(value);
+            return absolute ? { uri: absolute } : undefined;
+        }
+        return undefined;
+    }, [getAbsoluteImageUrl]);
+    const initialCoverImage = React.useMemo(
+        () => toImageSource(params.image) || toImageSource(eventFromContext?.image),
+        [eventFromContext?.image, params.image, toImageSource],
+    );
+    const [coverImageSource, setCoverImageSource] = useState<any>(initialCoverImage);
+    const [coverImageFailed, setCoverImageFailed] = useState(false);
+
+    // Images
+    // Logic to handle team logos if passed, else icons
+    const teamALogo = getAbsoluteImageUrl(params.teamALogo || eventFromContext?.teamALogo);
+    const teamBLogo = getAbsoluteImageUrl(params.teamBLogo || eventFromContext?.teamBLogo);
+    const [resolvedTeamALogo, setResolvedTeamALogo] = useState<string | undefined>(teamALogo);
+    const [resolvedTeamBLogo, setResolvedTeamBLogo] = useState<string | undefined>(teamBLogo);
+    const [teamALogoFailed, setTeamALogoFailed] = useState(false);
+    const [teamBLogoFailed, setTeamBLogoFailed] = useState(false);
+    const league = params.league || eventFromContext?.league || chapter;
+    const scrollY = useRef(new Animated.Value(0)).current;
+    const compactHeaderProgress = useRef(new Animated.Value(0)).current;
+    const compactHeaderVisible = useRef(false);
+    const { colors, locations } = easeGradient({
+        colorStops: {
+            1: { color: 'transparent' },
+            0.56: { color: '#000000' },
+            0: { color: '#000000' },
+        },
+    });
+    const blurOverlayOpacity = scrollY.interpolate({
+        inputRange: [0, 32, 130],
+        outputRange: [0, 0, 1],
+        extrapolate: 'clamp',
+    });
+    const blurBaseOpacity = scrollY.interpolate({
+        inputRange: [0, 32, 140],
+        outputRange: [0, 0, 1],
+        extrapolate: 'clamp',
+    });
+    const blurStrongOpacity = scrollY.interpolate({
+        inputRange: [0, 80, 140],
+        outputRange: [0, 0, 1],
+        extrapolate: 'clamp',
+    });
+    const gradientOverlayOpacity = scrollY.interpolate({
+        inputRange: [0, 32, 130],
+        outputRange: [0, 0, 0.9],
+        extrapolate: 'clamp',
+    });
+    const compactHeaderTranslateY = compactHeaderProgress.interpolate({
+        inputRange: [0, 1],
+        outputRange: [-10, 0],
+    });
+
+    // Ticket availability data - synced with DataContext (same logic as GeneralEventDetails)
+    const maxSignups = eventFromContext?.maxSignups ?? params.maxSignups ?? 100;
+    const currentAttendees = eventFromContext?.attendees ?? params.attendees ?? 0;
+    const hasBooked = eventFromContext?.isAttending ?? Boolean(params.isAttending) ?? false;
+    const ticketCapacity = Math.max(100, maxSignups || 100);
+    const ticketRatio = Math.max(0, Math.min(1, currentAttendees / ticketCapacity));
+
+    useEffect(() => {
+        let isMounted = true;
+
+        const resolveMissingLogos = async () => {
+            const [nextTeamALogo, nextTeamBLogo] = await Promise.all([
+                teamALogo ? Promise.resolve(teamALogo) : fetchTeamLogoFromWebsite(teamA),
+                teamBLogo ? Promise.resolve(teamBLogo) : fetchTeamLogoFromWebsite(teamB),
+            ]);
+
+            if (!isMounted) return;
+            setResolvedTeamALogo(nextTeamALogo);
+            setResolvedTeamBLogo(nextTeamBLogo);
+        };
+
+        void resolveMissingLogos();
+
+        return () => {
+            isMounted = false;
+        };
+    }, [teamA, teamALogo, teamB, teamBLogo]);
+
+    useEffect(() => {
+        setTeamALogoFailed(false);
+    }, [resolvedTeamALogo]);
+
+    useEffect(() => {
+        setTeamBLogoFailed(false);
+    }, [resolvedTeamBLogo]);
+
+    const safeTeamALogo = teamALogoFailed ? undefined : resolvedTeamALogo;
+    const safeTeamBLogo = teamBLogoFailed ? undefined : resolvedTeamBLogo;
+
+    useEffect(() => {
+        setCoverImageSource(initialCoverImage);
+        setCoverImageFailed(false);
+    }, [initialCoverImage]);
+
+    useEffect(() => {
+        if (!resolvedEventId) return;
+        let isMounted = true;
+
+        const loadLatestEventData = async () => {
+            try {
+                const response = await apiService.getEvents({ limit: 500 });
+                if (!response.success || !Array.isArray(response.data)) return;
+                const event = response.data.find((item: any) => String(item?.id) === resolvedEventId);
+                if (!event) return;
+                const candidate =
+                    event?.image ||
+                    event?.cover_image ||
+                    event?.coverImage ||
+                    event?.hero_image ||
+                    event?.heroImage ||
+                    event?.banner_image ||
+                    event?.bannerImage ||
+                    event?.match_details?.cover_image ||
+                    event?.match_details?.coverImage ||
+                    event?.match_details?.image;
+                const source = toImageSource(candidate);
+                const latestDescription =
+                    (typeof event?.description === 'string' ? event.description : undefined) ||
+                    (typeof event?.match_details?.description === 'string' ? event.match_details.description : undefined);
+                if (!isMounted) return;
+                if (source) {
+                    setCoverImageSource(source);
+                    setCoverImageFailed(false);
+                }
+                if (latestDescription) {
+                    setWebsiteDescription(latestDescription);
+                }
+            } catch {
+                // No-op: fallback image will still render.
+            }
+        };
+
+        void loadLatestEventData();
+
+        return () => {
+            isMounted = false;
+        };
+    }, [resolvedEventId, toImageSource]);
+
+
+    const handleBookTicket = () => {
+        setIsTicketSheetVisible(true);
+    };
+
+    const handleCancelBooking = () => {
+        if (resolvedEventId) {
+            void setEventAttendance(resolvedEventId, false);
+        }
+    };
+
+    const handleShareEvent = async () => {
+        try {
+            await Share.share({
+                message: `${title}\n${dateStr} • ${timeStr}\n${locationStr}`,
+                title,
+            });
+        } catch {
+            // No-op
+        }
+    };
 
     return (
         <View style={styles.container}>
             <StatusBar style="light" />
 
-            <ScrollView
+            <Animated.ScrollView
                 style={{ flex: 1 }}
                 contentContainerStyle={{ paddingBottom: 24 + insets.bottom }}
                 showsVerticalScrollIndicator={false}
                 bounces={false}
+                scrollEventThrottle={16}
+                onScroll={Animated.event(
+                    [{ nativeEvent: { contentOffset: { y: scrollY } } }],
+                    {
+                        useNativeDriver: true,
+                        listener: (event: any) => {
+                            const nextVisible = event?.nativeEvent?.contentOffset?.y > 74;
+                            if (nextVisible !== compactHeaderVisible.current) {
+                                compactHeaderVisible.current = nextVisible;
+                                Animated.spring(compactHeaderProgress, {
+                                    toValue: nextVisible ? 1 : 0,
+                                    damping: 20,
+                                    stiffness: 180,
+                                    mass: 0.9,
+                                    useNativeDriver: true,
+                                }).start();
+                            }
+                        },
+                    },
+                )}
             >
                 {/* ── Hero Section ── */}
                 <View style={styles.heroContainer}>
-                    {/* Placeholder for stadium background */}
-                    <LinearGradient
-                        colors={['#4A6FA5', '#7B9ACC', '#A8C4E0']}
-                        style={styles.heroImage}
-                    >
-                        {/* Stadium placeholder content */}
-                        <View style={styles.heroPlaceholderInner}>
-                            <View style={styles.stadiumField}>
-                                <View style={styles.fieldLine} />
-                                <View style={styles.fieldCircle} />
-                                <View style={styles.fieldLine} />
-                            </View>
-                            {/* VS Overlay in hero */}
-                            <View style={styles.heroVsOverlay}>
-                                <View style={styles.heroTeamBadge}>
-                                    <View style={styles.heroLogoBg}>
-                                        <Ionicons name="shield" size={32} color="#FFD700" />
-                                    </View>
-                                    <Text style={styles.heroTeamLabel}>{t('AL-NASSR')}</Text>
-                                </View>
-                                <Text style={styles.heroVsText}>VS</Text>
-                                <View style={styles.heroTeamBadge}>
-                                    <View style={[styles.heroLogoBg, { backgroundColor: 'rgba(0,40,239,0.3)' }]}>
-                                        <Ionicons name="shield" size={32} color="#0028EF" />
-                                    </View>
-                                    <Text style={styles.heroTeamLabel}>{t('AL-HILAL')}</Text>
-                                </View>
-                            </View>
-                        </View>
-                    </LinearGradient>
-
-                    {/* Top gradient overlay */}
-                    <LinearGradient
-                        colors={['rgba(0,0,0,0.7)', 'transparent']}
-                        style={styles.heroTopGradient}
-                    />
-
+                    <View style={styles.heroImageClip}>
+                        {coverImageSource && !coverImageFailed ? (
+                            <Image
+                                source={coverImageSource}
+                                style={styles.heroCoverImage}
+                                resizeMode="cover"
+                                onError={() => setCoverImageFailed(true)}
+                            />
+                        ) : (
+                            <Image source={defaultMatchHeroImage} style={styles.heroCoverImage} resizeMode="cover" />
+                        )}
+                    </View>
                     {/* Header row */}
                     <View style={[styles.headerOverlay, { paddingTop: insets.top + 10 }]}>
-                        <TouchableOpacity
-                            style={[styles.backButton, isRTL && styles.backButtonRTL]}
-                            onPress={() => navigation.goBack()}
-                            activeOpacity={0.7}
-                        >
-                            <SvgXml xml={backArrowSvg} width={6} height={10} />
-                        </TouchableOpacity>
-                        <Text style={styles.headerTitle} numberOfLines={1}>
-                            {t('Al Nassr vs Al Hilal - Derby Match')}
-                        </Text>
                     </View>
                 </View>
 
@@ -130,71 +366,61 @@ export default function MatchDetailScreen() {
                 <View style={styles.contentContainer}>
 
                     {/* ── Floating Match Info Card ── */}
-                    <Pressable
-                        accessibilityRole="button"
-                        style={({ pressed }) => [
-                            styles.matchCardPressable,
-                            pressed && styles.matchCardPressablePressed,
-                        ]}
+                    <GlassView
+                        style={styles.matchCard}
+                        glassEffectStyle="clear"
                     >
-                        {({ pressed }) => (
-                            <BlurView
-                                intensity={Platform.OS === 'ios' ? (pressed ? 85 : 60) : 35}
-                                tint="light"
-                                style={styles.matchCardGlass}
-                            >
-                                <LinearGradient
-                                    colors={
-                                        pressed
-                                            ? ['rgba(255,255,255,0.4)', 'rgba(255,255,255,0.06)']
-                                            : ['rgba(255,255,255,0.3)', 'rgba(255,255,255,0.04)']
-                                    }
-                                    start={{ x: 0.1, y: 0 }}
-                                    end={{ x: 0.9, y: 1 }}
-                                    pointerEvents="none"
-                                    style={styles.matchCardGlassHighlight}
-                                />
-
-                                <View style={styles.matchCardContent}>
-                                    <View style={[styles.teamsRow, isRTL && styles.rowReverse]}>
-                                        {/* Al Nassr */}
-                                        <View style={styles.teamCol}>
-                                            <View style={[styles.teamLogoCircle, { backgroundColor: '#FFF8D6' }]}>
-                                                <Ionicons name="shield" size={28} color="#FFD700" />
-                                            </View>
-                                            <Text style={styles.teamName}>{t('Al Nassr')}</Text>
-                                        </View>
-
-                                        {/* Center: Trophy + VS + Badge */}
-                                        <View style={styles.vsCol}>
-                                            <SvgXml xml={trophySvg} width={24} height={24} />
-                                            <Text style={styles.vsText}>VS</Text>
-                                            <View style={styles.chapterBadge}>
-                                                <SvgXml xml={tagIconSvg} width={10} height={10} />
-                                                <Text style={styles.chapterBadgeText}>{t('Riyadh Chapter')}</Text>
-                                            </View>
-                                        </View>
-
-                                        {/* Al-Hilal */}
-                                        <View style={styles.teamCol}>
-                                            <View style={[styles.teamLogoCircle, { backgroundColor: '#D6E4FF' }]}>
-                                                <Ionicons name="shield" size={28} color="#0028EF" />
-                                            </View>
-                                            <Text style={styles.teamName}>{t('Al-Hilal')}</Text>
-                                        </View>
-                                    </View>
-
-                                    {/* Divider */}
-                                    <View style={styles.divider} />
-
-                                    {/* Match status */}
-                                    <Text style={styles.matchStatusText}>
-                                        {t('Match has started until kick-off')}
-                                    </Text>
+                        <View style={[styles.teamsRow, isRTL && styles.rowReverse]}>
+                            {/* Team A */}
+                            <View style={styles.teamCol}>
+                                <View style={styles.teamLogoWrap}>
+                                    {safeTeamALogo ? (
+                                        <Image
+                                            source={{ uri: safeTeamALogo }}
+                                            style={styles.teamLogoImg}
+                                            onError={() => setTeamALogoFailed(true)}
+                                        />
+                                    ) : (
+                                        <Ionicons name="shield" size={28} color="#FFD700" />
+                                    )}
                                 </View>
-                            </BlurView>
-                        )}
-                    </Pressable>
+                                <Text style={styles.teamName}>{teamA}</Text>
+                            </View>
+
+                            {/* Center: Trophy + VS + Chapter Badge */}
+                            <View style={styles.vsCol}>
+                                <SvgXml xml={trophySvg} width={24} height={24} />
+                                <Text style={styles.vsText}>VS</Text>
+                                <View style={[styles.chapterBadge, { backgroundColor: primaryColor }]}>
+                                    <Text style={styles.chapterBadgeText}>{league}</Text>
+                                </View>
+                            </View>
+
+                            {/* Team B */}
+                            <View style={styles.teamCol}>
+                                <View style={styles.teamLogoWrap}>
+                                    {safeTeamBLogo ? (
+                                        <Image
+                                            source={{ uri: safeTeamBLogo }}
+                                            style={styles.teamLogoImg}
+                                            onError={() => setTeamBLogoFailed(true)}
+                                        />
+                                    ) : (
+                                        <Ionicons name="shield" size={28} color="#0028EF" />
+                                    )}
+                                </View>
+                                <Text style={styles.teamName}>{teamB}</Text>
+                            </View>
+                        </View>
+
+                        {/* Divider */}
+                        <View style={styles.divider} />
+
+                        {/* Match status */}
+                        <Text style={styles.matchStatusText}>
+                            {t('Match has started until kick-off')}
+                        </Text>
+                    </GlassView>
 
                     {/* ── Tab Switcher ── */}
                     <View style={[styles.tabContainer, isRTL && styles.rowReverse]}>
@@ -205,99 +431,193 @@ export default function MatchDetailScreen() {
                                 onPress={() => setActiveTab(i)}
                                 activeOpacity={0.7}
                             >
-                                <Text style={[styles.tabText, activeTab === i && styles.tabTextActive]}>
+                                <Text style={[
+                                    styles.tabText,
+                                    activeTab === i && styles.tabTextActive,
+                                    activeTab === i && { color: primaryColor },
+                                ]}>
                                     {tab}
                                 </Text>
                             </TouchableOpacity>
                         ))}
                     </View>
 
-                    {/* ── Date / Location Card ── */}
-                    <LinearGradient
-                        colors={['#FAF5FF', '#EFF6FF']}
-                        start={{ x: 0, y: 0 }}
-                        end={{ x: 1, y: 0 }}
-                        style={styles.infoCard}
-                    >
-                        {/* Date Row */}
-                        <View style={[styles.infoRow, isRTL && styles.rowReverse]}>
-                            <View style={styles.iconBox}>
-                                <SvgXml xml={calendarSvg} width={19} height={19} />
+                    {activeTab === 0 ? (
+                        <>
+                            <View style={styles.section}>
+                                <Text style={styles.sectionTitle}>{t('About Event')}</Text>
+                                <Text style={styles.descriptionText}>{description}</Text>
                             </View>
-                            <View style={styles.infoMeta}>
-                                <Text style={styles.infoTitle}>{t('Thursday, July 17, 2025')}</Text>
-                                <Text style={styles.infoSub}>7:00 PM (+1 GMT)</Text>
-                            </View>
-                        </View>
 
-                        {/* Location Row */}
-                        <View style={[styles.infoRow, { marginTop: 12 }, isRTL && styles.rowReverse]}>
-                            <View style={styles.iconBox}>
-                                <SvgXml xml={mapPinSvg} width={19} height={19} />
-                            </View>
-                            <View style={styles.infoMeta}>
-                                <Text style={styles.infoTitle}>{t('Kingdom Arena, Riyadh')}</Text>
-                                <TouchableOpacity style={[styles.mapLinkRow, isRTL && styles.rowReverse]} activeOpacity={0.6}>
-                                    <Text style={styles.mapLinkText}>{t('View on Map')}</Text>
-                                    <SvgXml xml={externalLinkSvg} width={16} height={16} />
-                                </TouchableOpacity>
-                            </View>
-                        </View>
-                    </LinearGradient>
-
-                    {/* ── Tickets Card ── */}
-                    <LinearGradient
-                        colors={['#FAF5FF', '#EFF6FF']}
-                        start={{ x: 0, y: 0 }}
-                        end={{ x: 1, y: 0 }}
-                        style={styles.infoCard}
-                    >
-                        <View style={[styles.ticketRow, isRTL && styles.rowReverse]}>
-                            <View style={styles.iconBox}>
-                                <SvgXml xml={ticketSvg} width={19} height={17} />
-                            </View>
-                            <View style={styles.ticketMeta}>
-                                <Text style={styles.infoTitle}>{t('Tickets available')}</Text>
-                                <View style={styles.progressBg}>
-                                    <View style={[styles.progressFill, { width: `${ticketRatio * 100}%` }]} />
+                            {/* ── Date / Location Card ── */}
+                            <LinearGradient
+                                colors={['#FAF5FF', '#EFF6FF']}
+                                start={{ x: 0, y: 0 }}
+                                end={{ x: 1, y: 0 }}
+                                style={styles.infoCard}
+                            >
+                                <View style={[styles.infoRow, isRTL && styles.rowReverse]}>
+                                    <View style={styles.iconBox}>
+                                        <SvgXml xml={replacePrimaryColor(calendarSvg, primaryColor)} width={19} height={19} />
+                                    </View>
+                                    <View style={styles.infoMeta}>
+                                        <Text style={styles.infoTitle}>{dateStr}</Text>
+                                        <Text style={styles.infoSub}>{timeStr}</Text>
+                                    </View>
                                 </View>
-                            </View>
-                            <View style={styles.ticketCountBadge}>
-                                <Text style={styles.ticketCountText}>{`${ticketsAvailable}/${maxSignups}`}</Text>
-                            </View>
-                        </View>
-                    </LinearGradient>
 
-                    {/* ── Book/Cancel/View Ticket Button ── */}
-                    {!hasBooked ? (
-                        <TouchableOpacity 
-                            style={[styles.bookButton, isRTL && styles.rowReverse]} 
-                            activeOpacity={0.8}
-                            onPress={() => setIsTicketSheetVisible(true)}
-                        >
-                            <SvgXml xml={ticketCheckSvg} width={14} height={11} />
-                            <Text style={styles.bookButtonText}>{t('Book Ticket')}</Text>
-                        </TouchableOpacity>
+                                <View style={[styles.infoRow, { marginTop: 12 }, isRTL && styles.rowReverse]}>
+                                    <View style={styles.iconBox}>
+                                        <SvgXml xml={replacePrimaryColor(mapPinSvg, primaryColor)} width={19} height={19} />
+                                    </View>
+                                    <View style={styles.infoMeta}>
+                                        <Text style={styles.infoTitle}>{locationStr}</Text>
+                                        <TouchableOpacity style={[styles.mapLinkRow, isRTL && styles.rowReverse]} activeOpacity={0.6}>
+                                            <Text style={styles.mapLinkText}>{t('View on Map')}</Text>
+                                            <SvgXml xml={externalLinkSvg} width={16} height={16} />
+                                        </TouchableOpacity>
+                                    </View>
+                                </View>
+                            </LinearGradient>
+
+                            {/* ── Tickets Card ── */}
+                            <LinearGradient
+                                colors={['#FAF5FF', '#EFF6FF']}
+                                start={{ x: 0, y: 0 }}
+                                end={{ x: 1, y: 0 }}
+                                style={styles.infoCard}
+                            >
+                                <View style={[styles.ticketRow, isRTL && styles.rowReverse]}>
+                                    <View style={styles.iconBox}>
+                                        <SvgXml xml={replacePrimaryColor(ticketSvg, primaryColor)} width={19} height={17} />
+                                    </View>
+                                    <View style={styles.ticketMeta}>
+                                        <Text style={styles.infoTitle}>{t('Tickets available')}</Text>
+                                        <View style={styles.progressBg}>
+                                            <View style={[styles.progressFill, { width: `${ticketRatio * 100}%`, backgroundColor: primaryColor }]} />
+                                        </View>
+                                    </View>
+                                    <View style={[styles.ticketCountBadge, { backgroundColor: primaryColor }]}>
+                                        <Text style={styles.ticketCountText}>{`${currentAttendees}/${ticketCapacity}`}</Text>
+                                    </View>
+                                </View>
+                            </LinearGradient>
+
+                            {!hasBooked ? (
+                                <TouchableOpacity
+                                    style={[styles.bookButton, isRTL && styles.rowReverse, { backgroundColor: primaryColor }]}
+                                    activeOpacity={0.8}
+                                    onPress={handleBookTicket}
+                                >
+                                    <SvgXml xml={ticketCheckSvg} width={14} height={11} />
+                                    <Text style={styles.bookButtonText}>{t('Book Ticket')}</Text>
+                                </TouchableOpacity>
+                            ) : (
+                                <View style={styles.bookedButtonsRow}>
+                                    <TouchableOpacity
+                                        style={styles.cancelButton}
+                                        activeOpacity={0.8}
+                                        onPress={handleCancelBooking}
+                                    >
+                                        <Text style={styles.cancelButtonText}>{t('Cancel Booking')}</Text>
+                                    </TouchableOpacity>
+                                    <TouchableOpacity
+                                        style={[styles.viewTicketButton, { backgroundColor: primaryColor }]}
+                                        activeOpacity={0.8}
+                                        onPress={() => setIsTicketSheetVisible(true)}
+                                    >
+                                        <Text style={styles.viewTicketButtonText}>{t('View Ticket')}</Text>
+                                    </TouchableOpacity>
+                                </View>
+                            )}
+                        </>
                     ) : (
-                        <View style={styles.bookedButtonsRow}>
-                            <TouchableOpacity
-                                style={styles.cancelButton}
-                                activeOpacity={0.8}
-                                onPress={() => setEventAttendance(STATIC_MATCH_EVENT_ID, false)}
-                            >
-                                <Text style={styles.cancelButtonText}>{t('Cancel Booking')}</Text>
-                            </TouchableOpacity>
-                            <TouchableOpacity
-                                style={styles.viewTicketButton}
-                                activeOpacity={0.8}
-                                onPress={() => setIsTicketSheetVisible(true)}
-                            >
-                                <Text style={styles.viewTicketButtonText}>{t('View Ticket')}</Text>
-                            </TouchableOpacity>
+                        <View style={styles.placeholderContainer}>
+                            <Text style={styles.placeholderText}>{t('Slido content goes here')}</Text>
                         </View>
                     )}
                 </View>
-            </ScrollView>
+            </Animated.ScrollView>
+
+            <Animated.View pointerEvents="none" style={[styles.stickyTopOverlay, { opacity: blurOverlayOpacity }]}>
+                <MaskedView
+                    style={StyleSheet.absoluteFillObject}
+                    maskElement={
+                        <LinearGradient
+                            // eslint-disable-next-line @typescript-eslint/no-explicit-any
+                            colors={colors as any}
+                            // eslint-disable-next-line @typescript-eslint/no-explicit-any
+                            locations={locations as any}
+                            start={{ x: 0, y: 0 }}
+                            end={{ x: 0, y: 1 }}
+                            style={StyleSheet.absoluteFillObject}
+                        />
+                    }
+                >
+                    <Animated.View style={[StyleSheet.absoluteFillObject, { opacity: blurBaseOpacity }]}>
+                        <BlurView
+                            intensity={18}
+                            tint={Platform.OS === 'ios' ? 'systemChromeMaterialDark' : 'dark'}
+                            style={StyleSheet.absoluteFillObject}
+                        />
+                    </Animated.View>
+                    <Animated.View style={[StyleSheet.absoluteFillObject, { opacity: blurStrongOpacity }]}>
+                        <BlurView
+                            intensity={54}
+                            tint={Platform.OS === 'ios' ? 'systemChromeMaterialDark' : 'dark'}
+                            style={StyleSheet.absoluteFillObject}
+                        />
+                    </Animated.View>
+                </MaskedView>
+                <Animated.View style={[styles.stickyGradientOverlay, { opacity: gradientOverlayOpacity }]}>
+                    <LinearGradient
+                        colors={['rgba(0,0,0,0.22)', 'rgba(0,0,0,0.08)', 'rgba(0,0,0,0)']}
+                        locations={[0, 0.45, 1]}
+                        start={{ x: 0, y: 0 }}
+                        end={{ x: 0, y: 1 }}
+                        style={StyleSheet.absoluteFillObject}
+                    />
+                </Animated.View>
+            </Animated.View>
+
+            {canUseSwiftUiBackButton ? (
+                <Host style={[styles.swiftUiBackHostFloating, isRTL && styles.swiftUiBackHostFloatingRTL, { top: insets.top + 5 }]}>
+                    <Button
+                        variant="glass"
+                        systemImage={isRTL ? 'chevron.right' : 'chevron.left'}
+                        modifiers={[frame({ width: 44, height: 44 }), clipShape('circle')]}
+                        onPress={() => navigation.goBack()}
+                    />
+                </Host>
+            ) : (
+                <TouchableOpacity
+                    style={[styles.backButtonFloating, isRTL && styles.backButtonFloatingRTL, { top: insets.top + 10 }]}
+                    onPress={() => navigation.goBack()}
+                    activeOpacity={0.7}
+                >
+                    <SvgXml xml={backArrowSvg} width={6} height={10} />
+                </TouchableOpacity>
+            )}
+            <GlassView style={[styles.shareButtonFloating, { top: insets.top + 10 }]} glassEffectStyle="clear">
+                <TouchableOpacity style={styles.shareButtonTouchable} onPress={handleShareEvent} activeOpacity={0.7}>
+                    <Ionicons name="share-social-outline" size={18} color="#FFFFFF" />
+                </TouchableOpacity>
+            </GlassView>
+            <Animated.View
+                pointerEvents="none"
+                style={[
+                    styles.compactHeader,
+                    {
+                        top: insets.top + 5,
+                        opacity: compactHeaderProgress,
+                        transform: [{ translateY: compactHeaderTranslateY }],
+                    },
+                ]}
+            >
+                <Text numberOfLines={1} style={styles.compactHeaderTitle}>
+                    {title}
+                </Text>
+            </Animated.View>
 
             {/* Ticket Bottom Sheet */}
             <TicketBottomSheet
@@ -305,14 +625,14 @@ export default function MatchDetailScreen() {
                 onClose={() => {
                     setIsTicketSheetVisible(false);
                     // If user didn't have a ticket before, booking is confirmed
-                    if (!hasBooked) {
-                        void setEventAttendance(STATIC_MATCH_EVENT_ID, true);
+                    if (!hasBooked && resolvedEventId) {
+                        void setEventAttendance(resolvedEventId, true);
                     }
                 }}
-                eventTitle={t('Al Nassr vs Al Hilal - Derby Match')}
-                eventDate={t('Thursday, July 17, 2025')}
-                eventTime="7:00 PM (+1 GMT)"
-                eventLocation={t('Kingdom Arena, Riyadh')}
+                eventTitle={title}
+                eventDate={dateStr}
+                eventTime={timeStr}
+                eventLocation={locationStr}
             />
         </View>
     );
@@ -329,19 +649,30 @@ const styles = StyleSheet.create({
     heroContainer: {
         height: 348,
         width: '100%',
+        position: 'relative',
     },
-    heroImage: {
+    heroImageClip: {
+        ...StyleSheet.absoluteFillObject,
+        borderRadius: 24,
+        overflow: 'hidden',
+    },
+    heroCoverImage: {
+        ...StyleSheet.absoluteFillObject,
         width: '100%',
         height: '100%',
-        borderBottomLeftRadius: 24,
-        borderBottomRightRadius: 24,
-        overflow: 'hidden',
     },
     heroPlaceholderInner: {
         flex: 1,
         justifyContent: 'flex-end',
         alignItems: 'center',
         paddingBottom: 20,
+    },
+    heroTeamsOverlay: {
+        position: 'absolute',
+        left: 0,
+        right: 0,
+        bottom: 20,
+        alignItems: 'center',
     },
     stadiumField: {
         position: 'absolute',
@@ -400,14 +731,32 @@ const styles = StyleSheet.create({
         fontFamily: 'InstrumentSans_700Bold',
         color: '#FFD700',
     },
-    heroTopGradient: {
+    stickyTopOverlay: {
         position: 'absolute',
         top: 0,
         left: 0,
         right: 0,
-        height: 158,
-        borderBottomLeftRadius: 24,
-        borderBottomRightRadius: 24,
+        height: 138,
+        borderTopLeftRadius: 24,
+        borderTopRightRadius: 24,
+        overflow: 'hidden',
+        zIndex: 6,
+    },
+    stickyGradientOverlay: {
+        ...StyleSheet.absoluteFillObject,
+    },
+    compactHeader: {
+        position: 'absolute',
+        left: 72,
+        right: 16,
+        height: 44,
+        justifyContent: 'center',
+        zIndex: 18,
+    },
+    compactHeaderTitle: {
+        fontSize: 16,
+        fontFamily: 'InstrumentSans_700Bold',
+        color: '#FFFFFF',
     },
     headerOverlay: {
         position: 'absolute',
@@ -428,6 +777,55 @@ const styles = StyleSheet.create({
         alignSelf: 'flex-end',
         transform: [{ rotate: '180deg' }],
     },
+    swiftUiBackHost: {
+        width: 44,
+        height: 44,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    swiftUiBackHostFloating: {
+        position: 'absolute',
+        left: 16,
+        width: 44,
+        height: 44,
+        alignItems: 'center',
+        justifyContent: 'center',
+        zIndex: 20,
+    },
+    swiftUiBackHostFloatingRTL: {
+        left: undefined,
+        right: 16,
+    },
+    backButtonFloating: {
+        position: 'absolute',
+        left: 16,
+        width: 34,
+        height: 34,
+        borderRadius: 9999,
+        backgroundColor: 'rgba(255,255,255,0.2)',
+        alignItems: 'center',
+        justifyContent: 'center',
+        zIndex: 20,
+    },
+    backButtonFloatingRTL: {
+        left: undefined,
+        right: 16,
+        transform: [{ rotate: '180deg' }],
+    },
+    shareButtonFloating: {
+        position: 'absolute',
+        right: 16,
+        width: 34,
+        height: 34,
+        borderRadius: 9999,
+        overflow: 'hidden',
+        zIndex: 20,
+    },
+    shareButtonTouchable: {
+        flex: 1,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
     headerTitle: {
         fontSize: 14,
         fontFamily: 'InstrumentSans_600SemiBold',
@@ -447,59 +845,52 @@ const styles = StyleSheet.create({
     },
 
     /* ── Match Info Card ── */
-    matchCardPressable: {
-        marginBottom: 12,
-        borderRadius: 16,
-        overflow: 'hidden',
-        shadowColor: '#0F172A',
-        shadowOffset: { width: 0, height: 8 },
-        shadowOpacity: 0.08,
-        shadowRadius: 16,
-        elevation: 3,
-    },
-    matchCardPressablePressed: {
-        transform: [{ scale: 0.985 }],
-    },
-    matchCardGlass: {
-        borderRadius: 16,
+    matchCard: {
+        backgroundColor: 'transparent',
         borderWidth: 1,
-        borderColor: 'rgba(255,255,255,0.55)',
-        backgroundColor: 'rgba(255,255,255,0.14)',
+        borderColor: '#D5DDE2',
+        borderRadius: 12,
         overflow: 'hidden',
-    },
-    matchCardGlassHighlight: {
-        ...StyleSheet.absoluteFillObject,
-    },
-    matchCardContent: {
         paddingHorizontal: 16,
-        paddingTop: 10,
-        paddingBottom: 12,
+        paddingVertical: 10,
+        gap: 12,
+        alignItems: 'center',
+        marginBottom: 12,
     },
     teamsRow: {
         flexDirection: 'row',
-        justifyContent: 'space-between',
-        alignItems: 'center',
-        paddingVertical: 8,
+        justifyContent: 'center',
+        alignItems: 'flex-start',
+        width: '100%',
     },
     teamCol: {
-        alignItems: 'center',
-        gap: 4,
-        width: 80,
-    },
-    teamLogoCircle: {
-        width: 44,
-        height: 44,
-        borderRadius: 22,
+        flex: 1,
         alignItems: 'center',
         justifyContent: 'center',
+        gap: 4,
+    },
+    teamLogoWrap: {
+        width: 44,
+        height: 44,
+        alignItems: 'center',
+        justifyContent: 'center',
+        overflow: 'hidden',
+    },
+    teamLogoImg: {
+        width: 44,
+        height: 44,
+        resizeMode: 'contain',
     },
     teamName: {
         fontSize: 14,
         fontFamily: 'InstrumentSans_600SemiBold',
         color: '#000000',
+        textAlign: 'center',
     },
     vsCol: {
+        width: 92,
         alignItems: 'center',
+        justifyContent: 'center',
         gap: 4,
     },
     vsText: {
@@ -511,31 +902,27 @@ const styles = StyleSheet.create({
         flexDirection: 'row',
         alignItems: 'center',
         gap: 4,
-        backgroundColor: '#3F52FF',
+        backgroundColor: '#CBD5E1',
         borderRadius: 9999,
         paddingHorizontal: 8,
         paddingVertical: 4,
     },
-    chapterDot: {
-        width: 4,
-        height: 4,
-        borderRadius: 2,
-        backgroundColor: '#DBEAFF',
-    },
     chapterBadgeText: {
         fontSize: 10,
+        fontFamily: 'InstrumentSans_500Medium',
         color: '#FFFFFF',
     },
     divider: {
         height: 1,
-        backgroundColor: 'rgba(102,128,145,0.2)',
-        marginBottom: 12,
+        width: '100%',
+        backgroundColor: 'rgba(102, 128, 145, 0.2)',
     },
     matchStatusText: {
         fontSize: 14,
         fontFamily: 'InstrumentSans_500Medium',
         color: '#000000',
         textAlign: 'center',
+        width: '100%',
     },
 
     /* ── Tabs ── */
@@ -567,7 +954,33 @@ const styles = StyleSheet.create({
         color: '#516778',
     },
     tabTextActive: {
-        color: '#3F52FF',
+        color: '#22292F',
+    },
+
+    section: {
+        marginBottom: 12,
+    },
+    sectionTitle: {
+        fontSize: 14,
+        fontFamily: 'InstrumentSans_500Medium',
+        color: '#668091',
+        marginBottom: 8,
+    },
+    descriptionText: {
+        fontSize: 14,
+        fontFamily: 'InstrumentSans_400Regular',
+        color: '#000000',
+        lineHeight: 22,
+    },
+    placeholderContainer: {
+        alignItems: 'center',
+        justifyContent: 'center',
+        paddingVertical: 24,
+    },
+    placeholderText: {
+        fontSize: 14,
+        fontFamily: 'InstrumentSans_500Medium',
+        color: '#668091',
     },
 
     /* ── Info Cards ── */
@@ -635,11 +1048,11 @@ const styles = StyleSheet.create({
     progressFill: {
         width: '25%',
         height: '100%',
-        backgroundColor: '#3F52FF',
+        backgroundColor: '#CBD5E1',
         borderRadius: 999,
     },
     ticketCountBadge: {
-        backgroundColor: '#3F52FF',
+        backgroundColor: '#CBD5E1',
         borderRadius: 9999,
         paddingHorizontal: 8,
         paddingVertical: 3,
@@ -655,7 +1068,7 @@ const styles = StyleSheet.create({
     /* ── Book Button ── */
     bookButton: {
         height: 44,
-        backgroundColor: '#3F52FF',
+        backgroundColor: '#CBD5E1',
         borderRadius: 8,
         flexDirection: 'row',
         alignItems: 'center',
@@ -690,7 +1103,7 @@ const styles = StyleSheet.create({
         flex: 1,
         height: 44,
         borderRadius: 8,
-        backgroundColor: '#3F52FF',
+        backgroundColor: '#CBD5E1',
         justifyContent: 'center',
         alignItems: 'center',
     },

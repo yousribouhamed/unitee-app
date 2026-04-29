@@ -14,6 +14,8 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useLocalization } from '../localization/LocalizationContext';
+import ForgotPasswordBottomSheet from './ForgotPasswordBottomSheet';
+import { useTheme } from '../theme/ThemeContext';
 
 const { height: SCREEN_HEIGHT } = Dimensions.get('window');
 
@@ -31,7 +33,7 @@ function useBottomSheetAnimation(visible: boolean, onClose: () => void) {
         translateY: new Animated.Value(SCREEN_HEIGHT),
         opacity: new Animated.Value(0),
     }));
-    
+
     const panResponder = useMemo(() => {
         return PanResponder.create({
             onStartShouldSetPanResponder: () => true,
@@ -65,13 +67,13 @@ function useBottomSheetAnimation(visible: boolean, onClose: () => void) {
         const translateY = new Animated.Value(visible ? 0 : SCREEN_HEIGHT);
         const opacity = new Animated.Value(visible ? 1 : 0);
         setAnimationValues({ translateY, opacity });
-        
+
         let animation: Animated.CompositeAnimation | null = null;
-        
+
         if (visible) {
             translateY.setValue(SCREEN_HEIGHT);
             opacity.setValue(0);
-            
+
             animation = Animated.parallel([
                 Animated.timing(translateY, {
                     toValue: 0,
@@ -116,13 +118,15 @@ function useBottomSheetAnimation(visible: boolean, onClose: () => void) {
 
 export default function LoginBottomSheet({ isVisible, onClose, onLogin, onSignUp, onPhoneSignIn }: LoginBottomSheetProps) {
     const { t, isRTL, language } = useLocalization();
+    const { primaryColor } = useTheme();
     const { translateY, opacity, panResponder } = useBottomSheetAnimation(isVisible, onClose);
-    
+
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
     const [showPassword, setShowPassword] = useState(false);
     const [rememberMe, setRememberMe] = useState(true);
     const [loginError, setLoginError] = useState('');
+    const [showForgotPassword, setShowForgotPassword] = useState(false);
 
     const DEMO_EMAIL = 'test@test.com';
     const DEMO_PASSWORD = '1234';
@@ -142,12 +146,12 @@ export default function LoginBottomSheet({ isVisible, onClose, onLogin, onSignUp
         <Modal visible={isVisible} transparent animationType="none" statusBarTranslucent onRequestClose={onClose}>
             <View style={styles.overlay} pointerEvents="box-none">
                 <TouchableOpacity style={[styles.backdrop, { opacity }]} activeOpacity={1} onPress={onClose} />
-                
+
                 <Animated.View style={[styles.sheet, { transform: [{ translateY }] }]} {...panResponder.panHandlers}>
                     <View style={styles.dragHandleContainer}>
                         <View style={styles.dragHandle} />
                     </View>
-                    
+
                     <View style={styles.header}>
                         <View style={{ width: 34 }} />
                         <Text style={styles.headerTitle}>{t('Sign In')}</Text>
@@ -157,7 +161,9 @@ export default function LoginBottomSheet({ isVisible, onClose, onLogin, onSignUp
                     </View>
 
                     <TouchableOpacity style={styles.appleBtn} activeOpacity={0.7}>
-                        <Ionicons name="logo-apple" size={24} color="#000" />
+                        <View style={styles.appleIconWrap}>
+                            <Ionicons name="logo-apple" size={22} color="#000" />
+                        </View>
                         <Text style={styles.appleBtnText}>{t('Apple')}</Text>
                     </TouchableOpacity>
 
@@ -184,17 +190,17 @@ export default function LoginBottomSheet({ isVisible, onClose, onLogin, onSignUp
                                 </TouchableOpacity>
                             </View>
                             {!!loginError && <Text style={styles.errorText}>{loginError}</Text>}
-                            <TouchableOpacity style={styles.forgotRow}>
+                            <TouchableOpacity style={styles.forgotRow} onPress={() => setShowForgotPassword(true)}>
                                 <Text style={styles.forgotText}>{t('Forget Password?')}</Text>
                             </TouchableOpacity>
                             <TouchableOpacity style={styles.rememberRow} onPress={() => setRememberMe((prev) => !prev)} activeOpacity={0.8}>
-                                <Ionicons name={rememberMe ? 'checkbox' : 'square-outline'} size={18} color={rememberMe ? '#3F52FF' : '#859BAB'} />
+                                <Ionicons name={rememberMe ? 'checkbox' : 'square-outline'} size={18} color={rememberMe ? primaryColor : '#859BAB'} />
                                 <Text style={styles.rememberText}>{t('Remember me')}</Text>
                             </TouchableOpacity>
                         </View>
                     </View>
 
-                    <TouchableOpacity style={styles.loginBtn} activeOpacity={0.85} onPress={() => {
+                    <TouchableOpacity style={[styles.loginBtn, { backgroundColor: primaryColor }]} activeOpacity={0.85} onPress={() => {
                         const normalizedEmail = email.trim().toLowerCase();
                         if (normalizedEmail === DEMO_EMAIL && password === DEMO_PASSWORD) {
                             setLoginError('');
@@ -208,8 +214,8 @@ export default function LoginBottomSheet({ isVisible, onClose, onLogin, onSignUp
 
                     {onPhoneSignIn && (
                         <TouchableOpacity style={styles.phoneSignInBtn} activeOpacity={0.85} onPress={onPhoneSignIn}>
-                            <Ionicons name="call" size={18} color="#3F52FF" style={styles.iconMarginRight} />
-                            <Text style={styles.phoneSignInBtnText}>{t('Sign in with mobile number')}</Text>
+                            <Ionicons name="call" size={18} color={primaryColor} style={styles.iconMarginRight} />
+                            <Text style={[styles.phoneSignInBtnText, { color: primaryColor }]}>{t('Sign in with mobile number')}</Text>
                         </TouchableOpacity>
                     )}
 
@@ -220,6 +226,12 @@ export default function LoginBottomSheet({ isVisible, onClose, onLogin, onSignUp
                         </TouchableOpacity>
                     </View>
                 </Animated.View>
+
+                {/* Forgot Password Bottom Sheet */}
+                <ForgotPasswordBottomSheet
+                    isVisible={showForgotPassword}
+                    onClose={() => setShowForgotPassword(false)}
+                />
             </View>
         </Modal>
     );
@@ -250,8 +262,9 @@ const styles = StyleSheet.create({
     header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 },
     headerTitle: { fontSize: 18, fontFamily: 'InstrumentSans_600SemiBold', color: '#000000', textAlign: 'center' },
     closeBtn: { width: 34, height: 34, borderRadius: 9999, backgroundColor: '#ECEFF2', alignItems: 'center', justifyContent: 'center' },
-    appleBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', backgroundColor: '#ECEFF2', borderRadius: 8, height: 44, paddingHorizontal: 12, paddingVertical: 12, gap: 12, marginBottom: 8 },
-    appleBtnText: { fontSize: 18, fontFamily: 'InstrumentSans_500Medium', color: '#000000' },
+    appleBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', backgroundColor: '#ECEFF2', borderRadius: 8, height: 48, paddingHorizontal: 12, gap: 10, marginBottom: 8 },
+    appleIconWrap: { width: 24, height: 24, alignItems: 'center', justifyContent: 'center' },
+    appleBtnText: { fontSize: 18, lineHeight: 24, fontFamily: 'InstrumentSans_500Medium', color: '#000000' },
     dividerRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 16 },
     dividerLine: { flex: 1, height: 1, backgroundColor: '#B0BFC9' },
     dividerText: { color: '#B0BFC9', fontSize: 16, fontFamily: 'InstrumentSans_700Bold' },
@@ -265,10 +278,10 @@ const styles = StyleSheet.create({
     rememberRow: { marginTop: 8, flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: 8 },
     rememberText: { fontSize: 14, fontFamily: 'InstrumentSans_500Medium', color: '#516778' },
     errorText: { marginTop: 6, fontSize: 12, fontFamily: 'InstrumentSans_600SemiBold', color: '#F43F42', lineHeight: 18 },
-    loginBtn: { backgroundColor: '#3F52FF', height: 44, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 12, alignItems: 'center', justifyContent: 'center', marginBottom: 12 },
+    loginBtn: { backgroundColor: '#CBD5E1', height: 44, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 12, alignItems: 'center', justifyContent: 'center', marginBottom: 12 },
     loginBtnText: { color: '#FFFFFF', fontSize: 16, fontFamily: 'InstrumentSans_600SemiBold' },
     phoneSignInBtn: { backgroundColor: '#F0F2FF', borderRadius: 8, height: 44, paddingVertical: 12, paddingHorizontal: 12, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', marginBottom: 16 },
-    phoneSignInBtnText: { color: '#3F52FF', fontSize: 14, fontFamily: 'InstrumentSans_600SemiBold' },
+    phoneSignInBtnText: { color: '#22292F', fontSize: 14, fontFamily: 'InstrumentSans_600SemiBold' },
     iconMarginRight: { marginRight: 8 },
     footer: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center' },
     footerText: { color: '#516778', fontSize: 16 },
